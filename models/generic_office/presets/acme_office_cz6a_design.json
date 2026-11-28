@@ -14,7 +14,7 @@
   "floor_area_per_person_m2": 23.2,
   "occupancy_peak_fraction": 0.7,
   "story_height_fraction": 1.0,
-  "window_wall_ratio": 0,
+  "window_wall_ratio": 0.32,
   "fenestration_design_wwr": 0.32,
   "envelope_preset": "acme_901_cz6a",
   "glazing_u_value_w_m2k": 1.82,

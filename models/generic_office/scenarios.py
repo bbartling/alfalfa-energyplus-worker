@@ -15,7 +15,9 @@ SCENARIO_META = {
     "max_cool": {
         "title": "Maximum cooling / VAV airflow demand",
         "mechanisms": [
-            "EMS **Fan** / **Fan Air Mass Flow Rate** set to **50 kg/s** (high demand setpoint; autosize caps actual flow).",
+            "**VAV minimum flow fraction** set to **1.0** on all terminals (minimum = maximum cooling airflow setpoint).",
+            "**Internal gains** bumped (~2× lighting/equipment, higher occupant density) on the summer test day so terminal demand is near **maximum cooling airflow**; the RTU **VFD** and duct static respond.",
+            "No forced fan override—the RTU **VFD** tracks aggregate terminal demand.",
         ],
     },
 }
@@ -27,17 +29,14 @@ def apply_scenario(doc: IdfDocument, layout: Layout, scenario: str) -> None:
     ahu = layout.ahus[0]
     prefix = f"{ahu.id} PackagedVAV"
     oa_controller = f"{prefix} OA Controller"
-    supply_fan = f"{prefix} Supply Fan"
     if scenario == "recirc":
         doc.extend(_ems_recirc(oa_controller))
-    elif scenario == "max_cool":
-        doc.extend(_ems_max_cool(layout, supply_fan))
     _add_scenario_output_requests(doc)
 
 
 def scenario_design_overrides(scenario: str) -> dict:
     """One-day run at 1-minute timestep (export filters to test hour)."""
-    return {
+    base = {
         "timesteps_per_hour": 60,
         "run_period": {
             "name": "FunctionalTestDay",
@@ -55,6 +54,16 @@ def scenario_design_overrides(scenario: str) -> dict:
         },
         "scenario": scenario,
     }
+    if scenario == "max_cool":
+        base.update(
+            {
+                "vav_min_flow_fraction": 1.0,
+                "lighting_w_per_m2": 25.0,
+                "equipment_w_per_m2": 25.0,
+                "people_per_m2": 0.12,
+            }
+        )
+    return base
 
 
 def _ems_recirc(oa_controller: str) -> list[IdfObject]:
@@ -72,24 +81,6 @@ def _ems_recirc(oa_controller: str) -> list[IdfObject]:
     ]
 
 
-def _ems_max_cool(layout: Layout, supply_fan: str) -> list[IdfObject]:
-    fan_actuator = "EMS_MaxCool_Fan_Mdot"
-    program_lines = [f"SET {fan_actuator} = 50.0"]
-    objects: list[IdfObject] = [
-        IdfObject(
-            "EnergyManagementSystem:Actuator",
-            [fan_actuator, supply_fan, "Fan", "Fan Air Mass Flow Rate"],
-        ),
-        IdfObject(
-            "EnergyManagementSystem:ProgramCallingManager",
-            ["EMS_MaxCool_Manager", "BeginZoneTimestepBeforeSetCurrentWeather", "EMS_MaxCool_Program"],
-        ),
-        IdfObject("EnergyManagementSystem:Program", ["EMS_MaxCool_Program", *program_lines]),
-    ]
-    _ = layout
-    return objects
-
-
 def _add_scenario_output_requests(doc: IdfDocument) -> None:
     extras = [
         ("*", "System Node Temperature", "timestep"),
@@ -101,6 +92,8 @@ def _add_scenario_output_requests(doc: IdfDocument) -> None:
         ("*", "Air Terminal Damper Position", "timestep"),
         ("*", "System Node Mass Flow Rate", "timestep"),
         ("*", "Zone Mean Air Temperature", "timestep"),
+        ("*", "Pump Electric Power", "timestep"),
+        ("*", "Pump Mass Flow Rate", "timestep"),
     ]
     for key, var, freq in extras:
         doc.add(IdfObject("Output:Variable", [key, var, freq]))

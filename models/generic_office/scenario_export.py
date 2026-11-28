@@ -56,7 +56,8 @@ def export_scenario_csv(
             for hour, minute, key, value in sql_rows:
                 rows.append((scenario, hour, minute, point_id, var, key, value))
         if scenario == "max_cool" and design_values:
-            fan_curve = design_values.get("curves", {}).get("fans", [{}])[0]
+            fans = design_values.get("curves", {}).get("fans") or []
+            fan_curve = fans[0] if fans else {}
             op = _fan_operating_point(conn, period, prefix, fan_curve)
             if op:
                 rows.append(("max_cool", TEST_HOUR, 0, "fan_operating_point", "derived", "fan", json.dumps(op)))
@@ -85,11 +86,11 @@ def _max_cool_queries(prefix: str, layout: dict) -> list[tuple[str, str, str]]:
         ("ahu_supply_flow", "Fan Air Mass Flow Rate", "SUPPLY FAN"),
         ("fan_speed", "Fan Part Load Ratio", "SUPPLY FAN"),
         ("fan_power", "Fan Electric Power", "SUPPLY FAN"),
+        ("fan_pressure_rise", "System Node Pressure", "SUPPLY FAN OUTLET"),
         ("duct_static", "System Node Pressure", "SUPPLY FAN OUTLET"),
         ("oa_fraction", "Air System Outdoor Air Flow Fraction", prefix),
     ]
-    sample_vavs = layout["ahus"][0]["vavs"][:3]
-    for vav in sample_vavs:
+    for vav in layout["ahus"][0]["vavs"]:
         queries.append((f"{vav['id']}.airflow", "System Node Mass Flow Rate", vav["zone"].upper()))
         queries.append((f"{vav['id']}.damper", "Air Terminal Damper Position", vav["zone"].upper()))
     return queries
@@ -132,3 +133,97 @@ def _fan_operating_point(conn: sqlite3.Connection, period: int, prefix: str, fan
         "design_flow_m3_s": design_flow,
         "design_pressure_pa": design_pressure,
     }
+
+
+def export_vav_max_flow_summary(
+    run_dir: Path,
+    layout: dict,
+    out_path: Path,
+    *,
+    design_values: dict | None = None,
+) -> dict:
+    sql = run_dir / "eplusout.sql"
+    if not sql.is_file():
+        raise FileNotFoundError(f"missing {sql}")
+    design_by_zone = {}
+    if design_values:
+        for vav in design_values.get("vavs", []):
+            design_by_zone[vav["zone"]] = vav.get("max_airflow_m3_s", {}).get("value")
+    summary: dict = {
+        "test_hour": TEST_HOUR,
+        "reporting_frequency": ZONE_TIMESTEP,
+        "vavs": [],
+        "fan": {},
+    }
+    with sqlite3.connect(sql) as conn:
+        period = conn.execute(
+            "SELECT EnvironmentPeriodIndex FROM EnvironmentPeriods "
+            "WHERE EnvironmentType=3 ORDER BY EnvironmentPeriodIndex DESC LIMIT 1"
+        ).fetchone()[0]
+        for vav in layout["ahus"][0]["vavs"]:
+            zone = vav["zone"]
+            inlet_key = f"{zone.upper()} ZONE EQUIP INLET"
+            rows = conn.execute(
+                """
+                SELECT AVG(r.Value) FROM ReportData r
+                JOIN ReportDataDictionary d ON r.ReportDataDictionaryIndex = d.ReportDataDictionaryIndex
+                JOIN Time t ON r.TimeIndex = t.TimeIndex
+                WHERE t.EnvironmentPeriodIndex=? AND COALESCE(t.WarmupFlag,0)=0 AND t.Hour=?
+                  AND d.Name='System Node Mass Flow Rate'
+                  AND UPPER(d.KeyValue)=?
+                  AND d.ReportingFrequency=?
+                """,
+                (period, TEST_HOUR, inlet_key, ZONE_TIMESTEP),
+            ).fetchone()
+            damper = conn.execute(
+                """
+                SELECT AVG(r.Value), MAX(r.Value) FROM ReportData r
+                JOIN ReportDataDictionary d ON r.ReportDataDictionaryIndex = d.ReportDataDictionaryIndex
+                JOIN Time t ON r.TimeIndex = t.TimeIndex
+                WHERE t.EnvironmentPeriodIndex=? AND COALESCE(t.WarmupFlag,0)=0 AND t.Hour=?
+                  AND d.Name='Zone Air Terminal VAV Damper Position'
+                  AND UPPER(d.KeyValue)=?
+                  AND d.ReportingFrequency=?
+                """,
+                (period, TEST_HOUR, zone.upper(), ZONE_TIMESTEP),
+            ).fetchone()
+            avg_flow = float(rows[0] or 0) if rows else 0.0
+            summary["vavs"].append(
+                {
+                    "id": vav["id"],
+                    "zone": zone,
+                    "design_max_airflow_m3_s": design_by_zone.get(zone),
+                    "avg_mass_flow_kg_s": avg_flow,
+                    "avg_damper_position": float(damper[0] or 0) if damper else None,
+                    "max_damper_position": float(damper[1] or 0) if damper else None,
+                }
+            )
+        prefix = layout["ahus"][0]["id"].upper()
+        def _avg(var: str, key_like: str, freq: str) -> float | None:
+            row = conn.execute(
+                """
+                SELECT AVG(r.Value) FROM ReportData r
+                JOIN ReportDataDictionary d ON r.ReportDataDictionaryIndex = d.ReportDataDictionaryIndex
+                JOIN Time t ON r.TimeIndex = t.TimeIndex
+                WHERE t.EnvironmentPeriodIndex=? AND COALESCE(t.WarmupFlag,0)=0 AND t.Hour=?
+                  AND d.Name=? AND UPPER(d.KeyValue) LIKE ?
+                  AND d.ReportingFrequency=?
+                """,
+                (period, TEST_HOUR, var, key_like, freq),
+            ).fetchone()
+            return float(row[0]) if row and row[0] is not None else None
+
+        fan_flow = _avg("Fan Air Mass Flow Rate", "%SUPPLY FAN%", ZONE_TIMESTEP)
+        fan_power = _avg("Fan Electric Power", "%SUPPLY FAN%", ZONE_TIMESTEP)
+        if fan_power is None:
+            fan_power = _avg("Fan Electric Power", "%SUPPLY FAN%", "Hourly")
+        fan_pressure = _avg("System Node Pressure", "%SUPPLY FAN OUTLET%", ZONE_TIMESTEP)
+        summary["fan"] = {
+            "avg_mass_flow_kg_s": fan_flow,
+            "avg_electric_power_w": fan_power,
+            "avg_outlet_pressure_pa": fan_pressure,
+            "ahu_id": layout["ahus"][0]["id"],
+        }
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    return summary

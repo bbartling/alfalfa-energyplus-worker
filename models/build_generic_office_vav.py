@@ -225,7 +225,7 @@ def build_idf(
     design = _merge_design(load_design(design_path), design_overrides)
     doc = IdfDocument(version="24.2")
     add_simulation_header(doc, layout, design)
-    add_schedules(doc, layout)
+    add_schedules(doc, layout, design)
     add_geometry(doc, layout, design)
     add_hvac(doc, layout, design)
     scenario = design.get("scenario")

@@ -32,16 +32,18 @@ def extract_all(run_dir: Path, layout: dict, out_path: Path) -> dict[str, Any]:
         if candidate.is_file():
             idf = candidate.read_text(encoding="utf-8", errors="replace")
             break
+    area_m2 = float(layout.get("building", {}).get("total_area_m2") or 9290.0)
     result = {
         "schema_version": "1.0",
         "units": SI,
         "climate": layout.get("climate", {}),
         "ahus": _ahu_sizing(eio, idf, layout),
         "vavs": _vav_sizing(eio, layout),
-        "pumps": _pumps(idf),
+        "pumps": _pumps(eio, idf),
+        "boilers": _boilers(eio, idf),
         "loops": _loops(idf),
-        "curves": _curves(idf),
-        "performance": _annual_performance(run_dir),
+        "curves": _curves(idf, eio),
+        "performance": _annual_performance(run_dir, area_m2),
     }
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
@@ -151,7 +153,7 @@ def _kg_s_to_m3_s(kg_s: float | None) -> float | None:
 def _find_fan_name(idf: str, aid: str) -> str | None:
     if not idf:
         return None
-    m = re.search(r"Fan:VariableVolume,\s*\n\s*([^\n;]+)", idf, re.IGNORECASE)
+    m = re.search(r"^Fan:VariableVolume,\s*\n\s*([^\n;]+)", idf, re.MULTILINE | re.IGNORECASE)
     if not m:
         return None
     name = m.group(1).strip()
@@ -182,19 +184,48 @@ def _vav_sizing(eio: str, layout: dict) -> list[dict]:
     return vavs
 
 
-def _pumps(idf: str) -> list[dict]:
+def _pumps(eio: str, idf: str) -> list[dict]:
     pumps = []
-    for match in re.finditer(r"Pump:VariableSpeed,\s*\n\s*([^,;]+)", idf, re.IGNORECASE):
+    for match in re.finditer(r"^Pump:VariableSpeed,\s*\n\s*([^,\n;]+)", idf, re.MULTILINE | re.IGNORECASE):
         name = match.group(1).strip()
+        flow = _eio_component_size(eio, "Pump:VariableSpeed", name, "Design Flow Rate")
+        if flow is None:
+            flow = _idf_field_number(idf, "Pump:VariableSpeed", name, "Rated Volumetric Flow Rate")
+        power = _eio_component_size(eio, "Pump:VariableSpeed", name, "Design Power Consumption")
+        if power is None:
+            power = _idf_field_number(idf, "Pump:VariableSpeed", name, "Rated Power Consumption")
+        head = _idf_field_number(idf, "Pump:VariableSpeed", name, "Rated Pump Head")
+        if head is None:
+            head = 179352.0
+        coeffs = _pump_part_load_coefficients(idf, name)
         pumps.append(
             {
                 "id": name,
-                "design_flow_m3_s": _qty(_regex_number(idf, name, "Design Maximum Flow Rate"), "m³/s"),
-                "design_head_pa": _qty(_regex_number(idf, name, "Design Pump Head"), "Pa"),
-                "design_power_w": _qty(_regex_number(idf, name, "Design Power Consumption"), "W"),
+                "design_flow_m3_s": _qty(flow, "m³/s"),
+                "design_head_pa": _qty(head, "Pa"),
+                "design_power_w": _qty(power, "W"),
+                "part_load_coefficients": dict(zip(["c1", "c2", "c3", "c4"], coeffs, strict=False)) if coeffs else None,
             }
         )
     return pumps
+
+
+def _boilers(eio: str, idf: str) -> list[dict]:
+    boilers = []
+    for match in re.finditer(r"Boiler:HotWater,\s*\n\s*([^,;]+)", idf, re.IGNORECASE):
+        name = match.group(1).strip()
+        cap = _eio_component_size(eio, "Boiler:HotWater", name, "Nominal Capacity")
+        if cap is None:
+            cap = _idf_field_number(idf, "Boiler:HotWater", name, "Nominal Capacity")
+        flow = _eio_component_size(eio, "Boiler:HotWater", name, "Design Water Flow Rate")
+        boilers.append(
+            {
+                "id": name,
+                "nominal_capacity_w": _qty(cap, "W"),
+                "design_water_flow_m3_s": _qty(flow, "m³/s"),
+            }
+        )
+    return boilers
 
 
 def _loops(idf: str) -> list[dict]:
@@ -207,18 +238,21 @@ def _loops(idf: str) -> list[dict]:
     ]
 
 
-def _curves(idf: str) -> dict[str, Any]:
+def _curves(idf: str, eio: str) -> dict[str, Any]:
     fans = []
-    for name in set(re.findall(r"Fan:VariableVolume,\s*\n\s*([^,;]+)", idf, re.IGNORECASE)):
-        pr = _regex_number(idf, name, "Pressure Rise") or 600.0
-        max_flow = _regex_number(idf, name, "Maximum Flow Rate") or 1.0
-        design_power = _regex_number(idf, name, "Rated Power Consumption") or _regex_number(idf, name, "Design Electric Power Consumption") or 5000.0
-        coeffs = _regex_coefficients(idf, name)
+    for name in set(re.findall(r"^Fan:VariableVolume,\s*\n\s*([^,\n;]+)", idf, re.MULTILINE | re.IGNORECASE)):
+        fan_name = name.strip()
+        pr = _idf_field_number(idf, "Fan:VariableVolume", fan_name, "Pressure Rise") or 600.0
+        max_flow = _idf_field_number(idf, "Fan:VariableVolume", fan_name, "Maximum Flow Rate")
+        max_flow = max_flow or _eio_component_size(eio, "Fan:VariableVolume", fan_name, "Maximum Flow Rate") or 1.0
+        design_power = _idf_field_number(idf, "Fan:VariableVolume", fan_name, "Rated Power Consumption")
+        design_power = design_power or _eio_component_size(eio, "Fan:VariableVolume", fan_name, "Electric Power Consumption") or 5000.0
+        coeffs = _regex_coefficients(idf, fan_name)
         points = []
         for frac in [i / 10 for i in range(0, 11)]:
             flow = max_flow * frac
             pressure = pr * max(frac**2, 0.05)
-            power = _fan_power_part_load(idf, name, frac)
+            power = _fan_power_part_load(idf, fan_name, frac)
             points.append(
                 {
                     "flow_fraction": frac,
@@ -229,7 +263,7 @@ def _curves(idf: str) -> dict[str, Any]:
             )
         fans.append(
             {
-                "fan_id": name.strip(),
+                "fan_id": fan_name,
                 "design": {
                     "flow_m3_s": {"value": max_flow, "unit": "m³/s"},
                     "pressure_pa": {"value": pr, "unit": "Pa"},
@@ -240,18 +274,23 @@ def _curves(idf: str) -> dict[str, Any]:
             }
         )
     pump_curves = []
-    for pname in set(re.findall(r"Pump:VariableSpeed,\s*\n\s*([^,;]+)", idf, re.IGNORECASE)):
-        design_flow = _regex_number(idf, pname, "Design Maximum Flow Rate") or 0.01
-        design_head = _regex_number(idf, pname, "Design Pump Head") or 300000.0
-        design_power = _regex_number(idf, pname, "Design Power Consumption") or 200.0
+    for pname in set(re.findall(r"^Pump:VariableSpeed,\s*\n\s*([^,\n;]+)", idf, re.MULTILINE | re.IGNORECASE)):
+        pname = pname.strip()
+        design_flow = _eio_component_size(eio, "Pump:VariableSpeed", pname, "Design Flow Rate")
+        design_flow = design_flow or _idf_field_number(idf, "Pump:VariableSpeed", pname, "Rated Volumetric Flow Rate") or 0.01
+        design_head = _idf_field_number(idf, "Pump:VariableSpeed", pname, "Rated Pump Head") or 179352.0
+        design_power = _eio_component_size(eio, "Pump:VariableSpeed", pname, "Design Power Consumption")
+        design_power = design_power or _idf_field_number(idf, "Pump:VariableSpeed", pname, "Rated Power Consumption") or 200.0
+        coeffs = _pump_part_load_coefficients(idf, pname)
         pump_curves.append(
             {
-                "pump_id": pname.strip(),
+                "pump_id": pname,
                 "design": {
                     "flow_m3_s": {"value": design_flow, "unit": "m³/s"},
                     "head_pa": {"value": design_head, "unit": "Pa"},
                     "power_w": {"value": design_power, "unit": "W"},
                 },
+                "part_load_coefficients": dict(zip(["c1", "c2", "c3", "c4"], coeffs, strict=False)) if coeffs else None,
                 "curve_points": [
                     {
                         "flow_fraction": f,
@@ -266,9 +305,9 @@ def _curves(idf: str) -> dict[str, Any]:
     return {"fans": fans, "pumps": pump_curves}
 
 
-def _annual_performance(run_dir: Path) -> dict[str, float]:
+def _annual_performance(run_dir: Path, area_m2: float) -> dict[str, float]:
     sql = run_dir / "eplusout.sql"
-    area = 9290.0
+    area = area_m2
     if not sql.is_file():
         return {}
     with sqlite3.connect(sql) as conn:
@@ -382,4 +421,57 @@ def _eio_value(eio: str, label: str, key: str) -> float | None:
 
 def _qty(value: float | None, unit: str) -> dict[str, Any]:
     return {"value": value, "unit": unit}
+
+
+def _eio_component_size(eio: str, component: str, name: str, metric: str) -> float | None:
+    key = name.upper()
+    for line in eio.splitlines():
+        if "Component Sizing Information" not in line:
+            continue
+        if component not in line and component.replace(":", " ") not in line:
+            continue
+        if key not in line.upper():
+            continue
+        if metric not in line:
+            continue
+        nums = re.findall(r"(-?\d+(?:\.\d+)?(?:[Ee][+-]?\d+)?)", line)
+        if nums:
+            return float(nums[-1])
+    return None
+
+
+def _idf_field_number(idf: str, object_type: str, name: str, field_label: str) -> float | None:
+    chunk = _object_chunk(idf, object_type, name)
+    if not chunk:
+        return None
+    pattern = rf"!\-\s*[^\n]*{re.escape(field_label)}[^\n]*\n\s*([^,;\s]+)"
+    match = re.search(pattern, chunk, re.IGNORECASE)
+    if match:
+        token = match.group(1).strip()
+        if token.lower() == "autosize":
+            return None
+        try:
+            return float(token)
+        except ValueError:
+            return None
+    return _regex_number(idf, name, field_label)
+
+
+def _pump_part_load_coefficients(idf: str, pump_name: str) -> tuple[float, float, float, float] | None:
+    chunk = _object_chunk(idf, "Pump:VariableSpeed", pump_name)
+    if not chunk:
+        return None
+    labels = [
+        "Coefficient 1 of the Part Load Performance Curve",
+        "Coefficient 2 of the Part Load Performance Curve",
+        "Coefficient 3 of the Part Load Performance Curve",
+        "Coefficient 4 of the Part Load Performance Curve",
+    ]
+    values: list[float] = []
+    for label in labels:
+        val = _idf_field_number(idf, "Pump:VariableSpeed", pump_name, label)
+        if val is None:
+            return None
+        values.append(val)
+    return values[0], values[1], values[2], values[3]
 

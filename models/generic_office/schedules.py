@@ -6,8 +6,8 @@ from .idf_writer import IdfDocument, IdfObject
 from .layout import Layout
 
 
-def add_schedules(doc: IdfDocument, layout: Layout) -> None:
-    doc.extend(_core_schedules())
+def add_schedules(doc: IdfDocument, layout: Layout, design: dict | None = None) -> None:
+    doc.extend(_core_schedules(design or {}))
     for vav in layout.all_vavs():
         zone = vav.zone
         for kind in ("Occupancy", "Lights", "Equipment"):
@@ -51,7 +51,9 @@ def add_schedules(doc: IdfDocument, layout: Layout) -> None:
     )
 
 
-def _core_schedules() -> list[IdfObject]:
+def _core_schedules(design: dict) -> list[IdfObject]:
+    heating_sp = float(design.get("heating_setpoint_c", 21.1))
+    cooling_sp = float(design.get("cooling_setpoint_c", 24.0))
     return [
         IdfObject(
             "ScheduleTypeLimits",
@@ -88,7 +90,7 @@ def _core_schedules() -> list[IdfObject]:
                 "Through: 12/31",
                 "For: AllDays",
                 "Until: 24:00",
-                21.1,
+                heating_sp,
             ],
         ),
         IdfObject(
@@ -99,7 +101,7 @@ def _core_schedules() -> list[IdfObject]:
                 "Through: 12/31",
                 "For: AllDays",
                 "Until: 24:00",
-                24.0,
+                cooling_sp,
             ],
         ),
         IdfObject(

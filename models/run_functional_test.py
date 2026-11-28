@@ -18,7 +18,7 @@ if str(MODELS_ROOT) not in sys.path:
 from build_generic_office_vav import build_idf  # noqa: E402
 from generic_office.extract_sizing import extract_all  # noqa: E402
 from generic_office.presets import PRESETS, preset_paths  # noqa: E402
-from generic_office.scenario_export import export_scenario_csv  # noqa: E402
+from generic_office.scenario_export import export_scenario_csv, export_vav_max_flow_summary  # noqa: E402
 from generic_office.scenarios import SCENARIO_META, scenario_design_overrides  # noqa: E402
 from run_generic_office import _default_weather, _discover_energyplus  # noqa: E402
 
@@ -72,6 +72,13 @@ def main() -> None:
                 args.out_dir / f"scenario_{scenario}_1h.csv",
                 design_values=design_values,
             )
+            if scenario == "max_cool":
+                export_vav_max_flow_summary(
+                    run_dir,
+                    layout,
+                    args.out_dir / "vav_max_flow_summary.json",
+                    design_values=design_values,
+                )
         except subprocess.CalledProcessError:
             scenario_runtimes[scenario] = round(time.perf_counter() - t0, 2)
             print(f"scenario {scenario} failed; see {run_dir}/eplusout.err", file=sys.stderr)

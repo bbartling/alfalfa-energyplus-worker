@@ -321,10 +321,24 @@ def _zone_surfaces(
             x0, y0, x1, y1 = geom
             boundary, construction = _wall_boundary(zone, wall_tag, footprint)
             sur = _wall_surface(zone, f"{zone} {wall_tag}", boundary, x0, y0, x1, y1, z0, height, construction)
+            wall_len = abs(x1 - x0) if wall_tag in ("Wall-N", "Wall-S") else abs(y1 - y0)
         objs.append(sur)
         if is_wall and boundary == "Outdoors" and wwr > 0:
             objs.append(
-                _window_on_wall(f"{zone} {wall_tag} Win", zone, f"{zone} {wall_tag}", rect, wall_tag, z0, height, wwr)
+                _window_on_wall(
+                    f"{zone} {wall_tag} Win",
+                    zone,
+                    f"{zone} {wall_tag}",
+                    wall_tag,
+                    z0,
+                    height,
+                    wwr,
+                    wall_len,
+                    x0,
+                    y0,
+                    x1,
+                    y1,
+                )
             )
     return objs
 
@@ -407,32 +421,35 @@ def _window_on_wall(
     name: str,
     zone: str,
     wall: str,
-    rect: Rect2D,
     wall_tag: str,
     z_base: float,
     height: float,
     wwr: float,
+    wall_len: float,
+    x0: float,
+    y0: float,
+    x1: float,
+    y1: float,
 ) -> IdfObject:
     sill = z_base + height * 0.25
     head = z_base + height * 0.85
-    mid_y_n = (rect.y0 + rect.y1) / 2
-    mid_x = (rect.x0 + rect.x1) / 2
+    win_span = min(wall_len * 0.85, wall_len * (wwr**0.5))
     if "Wall-N" in wall_tag:
-        win_w = rect.width * (wwr**0.5)
-        x0 = mid_x - win_w / 2
-        verts = [(x0, rect.y1, sill), (x0 + win_w, rect.y1, sill), (x0 + win_w, rect.y1, head), (x0, rect.y1, head)]
+        mid_x = (x0 + x1) / 2
+        wx0 = mid_x - win_span / 2
+        verts = [(wx0, y1, sill), (wx0 + win_span, y1, sill), (wx0 + win_span, y1, head), (wx0, y1, head)]
     elif "Wall-S" in wall_tag:
-        win_w = rect.width * (wwr**0.5)
-        x0 = mid_x - win_w / 2
-        verts = [(x0 + win_w, rect.y0, sill), (x0, rect.y0, sill), (x0, rect.y0, head), (x0 + win_w, rect.y0, head)]
+        mid_x = (x0 + x1) / 2
+        wx0 = mid_x - win_span / 2
+        verts = [(wx0, y0, sill), (wx0 + win_span, y0, sill), (wx0 + win_span, y0, head), (wx0, y0, head)]
     elif "Wall-E" in wall_tag:
-        win_w = rect.depth * (wwr**0.5)
-        y0 = mid_y_n - win_w / 2
-        verts = [(rect.x1, y0 + win_w, sill), (rect.x1, y0, sill), (rect.x1, y0, head), (rect.x1, y0 + win_w, head)]
+        mid_y = (y0 + y1) / 2
+        wy0 = mid_y - win_span / 2
+        verts = [(x1, wy0, sill), (x1, wy0 + win_span, sill), (x1, wy0 + win_span, head), (x1, wy0, head)]
     else:
-        win_w = rect.depth * (wwr**0.5)
-        y0 = mid_y_n - win_w / 2
-        verts = [(rect.x0, y0, sill), (rect.x0, y0 + win_w, sill), (rect.x0, y0 + win_w, head), (rect.x0, y0, head)]
+        mid_y = (y0 + y1) / 2
+        wy0 = mid_y - win_span / 2
+        verts = [(x0, wy0, sill), (x0, wy0 + win_span, sill), (x0, wy0 + win_span, head), (x0, wy0, head)]
     fields: list[str | float | int | None] = [
         name,
         "Window",

@@ -139,8 +139,13 @@ def _discover_energyplus() -> str:
 
 
 def _default_weather(weather_file: str) -> Path:
+    from generic_office.weather import MADISON_TMY3, ensure_madison_tmy3
+
     ep_root = Path(_discover_energyplus()).parent
-    candidate = ep_root / "WeatherData" / weather_file
+    weather_dir = ep_root / "WeatherData"
+    if weather_file == MADISON_TMY3:
+        return ensure_madison_tmy3(weather_dir)
+    candidate = weather_dir / weather_file
     if candidate.is_file():
         return candidate
     raise FileNotFoundError(f"weather file not found: {weather_file} ({candidate})")

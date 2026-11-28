@@ -16,7 +16,7 @@
     {
       "id": "rtu-1",
       "design_supply_airflow_m3_s": {
-        "value": 1.2686966666666666,
+        "value": 1.3631641666666667,
         "unit": "m\u00b3/s"
       },
       "fan_design_static_pressure_pa": {
@@ -28,7 +28,7 @@
         "unit": "W"
       },
       "cooling_capacity_w": {
-        "value": 25601.38,
+        "value": 28731.28,
         "unit": "W"
       },
       "heating_capacity_w": {
@@ -659,16 +659,35 @@
     {
       "id": "HW Loop HW Supply Pump",
       "design_flow_m3_s": {
-        "value": null,
+        "value": 0.00172818,
         "unit": "m\u00b3/s"
       },
       "design_head_pa": {
-        "value": null,
+        "value": 179352.0,
         "unit": "Pa"
       },
       "design_power_w": {
-        "value": null,
+        "value": 441.52778,
         "unit": "W"
+      },
+      "part_load_coefficients": {
+        "c1": 0.0,
+        "c2": 1.0,
+        "c3": 0.0,
+        "c4": 0.0
+      }
+    }
+  ],
+  "boilers": [
+    {
+      "id": "Gas Boiler",
+      "nominal_capacity_w": {
+        "value": 78220.20389,
+        "unit": "W"
+      },
+      "design_water_flow_m3_s": {
+        "value": 0.00172818,
+        "unit": "m\u00b3/s"
       }
     }
   ],
@@ -687,7 +706,7 @@
         "fan_id": "rtu-1 PackagedVAV Supply Fan",
         "design": {
           "flow_m3_s": {
-            "value": 1.0,
+            "value": 2.64388,
             "unit": "m\u00b3/s"
           },
           "pressure_pa": {
@@ -695,7 +714,7 @@
             "unit": "Pa"
           },
           "power_w": {
-            "value": 5000.0,
+            "value": 2832.72851,
             "unit": "W"
           }
         },
@@ -725,7 +744,7 @@
           {
             "flow_fraction": 0.1,
             "flow_m3_s": {
-              "value": 0.1,
+              "value": 0.264388,
               "unit": "m\u00b3/s"
             },
             "pressure_pa": {
@@ -740,7 +759,7 @@
           {
             "flow_fraction": 0.2,
             "flow_m3_s": {
-              "value": 0.2,
+              "value": 0.528776,
               "unit": "m\u00b3/s"
             },
             "pressure_pa": {
@@ -755,7 +774,7 @@
           {
             "flow_fraction": 0.3,
             "flow_m3_s": {
-              "value": 0.3,
+              "value": 0.7931639999999999,
               "unit": "m\u00b3/s"
             },
             "pressure_pa": {
@@ -770,7 +789,7 @@
           {
             "flow_fraction": 0.4,
             "flow_m3_s": {
-              "value": 0.4,
+              "value": 1.057552,
               "unit": "m\u00b3/s"
             },
             "pressure_pa": {
@@ -785,7 +804,7 @@
           {
             "flow_fraction": 0.5,
             "flow_m3_s": {
-              "value": 0.5,
+              "value": 1.32194,
               "unit": "m\u00b3/s"
             },
             "pressure_pa": {
@@ -800,7 +819,7 @@
           {
             "flow_fraction": 0.6,
             "flow_m3_s": {
-              "value": 0.6,
+              "value": 1.5863279999999997,
               "unit": "m\u00b3/s"
             },
             "pressure_pa": {
@@ -815,7 +834,7 @@
           {
             "flow_fraction": 0.7,
             "flow_m3_s": {
-              "value": 0.7,
+              "value": 1.8507159999999998,
               "unit": "m\u00b3/s"
             },
             "pressure_pa": {
@@ -830,7 +849,7 @@
           {
             "flow_fraction": 0.8,
             "flow_m3_s": {
-              "value": 0.8,
+              "value": 2.115104,
               "unit": "m\u00b3/s"
             },
             "pressure_pa": {
@@ -845,7 +864,7 @@
           {
             "flow_fraction": 0.9,
             "flow_m3_s": {
-              "value": 0.9,
+              "value": 2.379492,
               "unit": "m\u00b3/s"
             },
             "pressure_pa": {
@@ -860,7 +879,7 @@
           {
             "flow_fraction": 1.0,
             "flow_m3_s": {
-              "value": 1.0,
+              "value": 2.64388,
               "unit": "m\u00b3/s"
             },
             "pressure_pa": {
@@ -880,17 +899,23 @@
         "pump_id": "HW Loop HW Supply Pump",
         "design": {
           "flow_m3_s": {
-            "value": 0.01,
+            "value": 0.00172818,
             "unit": "m\u00b3/s"
           },
           "head_pa": {
-            "value": 300000.0,
+            "value": 179352.0,
             "unit": "Pa"
           },
           "power_w": {
-            "value": 200.0,
+            "value": 441.52778,
             "unit": "W"
           }
+        },
+        "part_load_coefficients": {
+          "c1": 0.0,
+          "c2": 1.0,
+          "c3": 0.0,
+          "c4": 0.0
         },
         "curve_points": [
           {
@@ -900,161 +925,161 @@
               "unit": "m\u00b3/s"
             },
             "head_pa": {
-              "value": 30000.0,
+              "value": 17935.2,
               "unit": "Pa"
             },
             "power_w": {
-              "value": 10.0,
+              "value": 22.076389000000002,
               "unit": "W"
             }
           },
           {
             "flow_fraction": 0.1,
             "flow_m3_s": {
-              "value": 0.001,
+              "value": 0.000172818,
               "unit": "m\u00b3/s"
             },
             "head_pa": {
-              "value": 30000.0,
+              "value": 17935.2,
               "unit": "Pa"
             },
             "power_w": {
-              "value": 10.0,
+              "value": 22.076389000000002,
               "unit": "W"
             }
           },
           {
             "flow_fraction": 0.2,
             "flow_m3_s": {
-              "value": 0.002,
+              "value": 0.000345636,
               "unit": "m\u00b3/s"
             },
             "head_pa": {
-              "value": 30000.0,
+              "value": 17935.2,
               "unit": "Pa"
             },
             "power_w": {
-              "value": 10.0,
+              "value": 22.076389000000002,
               "unit": "W"
             }
           },
           {
             "flow_fraction": 0.3,
             "flow_m3_s": {
-              "value": 0.003,
+              "value": 0.000518454,
               "unit": "m\u00b3/s"
             },
             "head_pa": {
-              "value": 34351.01018656358,
+              "value": 20536.407929935172,
               "unit": "Pa"
             },
             "power_w": {
-              "value": 10.0,
+              "value": 22.076389000000002,
               "unit": "W"
             }
           },
           {
             "flow_fraction": 0.4,
             "flow_m3_s": {
-              "value": 0.004,
+              "value": 0.000691272,
               "unit": "m\u00b3/s"
             },
             "head_pa": {
-              "value": 57653.9728311087,
+              "value": 34467.85111735002,
               "unit": "Pa"
             },
             "power_w": {
-              "value": 16.84969221547824,
+              "value": 37.19803598791694,
               "unit": "W"
             }
           },
           {
             "flow_fraction": 0.5,
             "flow_m3_s": {
-              "value": 0.005,
+              "value": 0.00086409,
               "unit": "m\u00b3/s"
             },
             "head_pa": {
-              "value": 86152.37662477762,
+              "value": 51505.33684135705,
               "unit": "Pa"
             },
             "power_w": {
-              "value": 30.7786103336229,
+              "value": 67.9480574604479,
               "unit": "W"
             }
           },
           {
             "flow_fraction": 0.6,
             "flow_m3_s": {
-              "value": 0.006,
+              "value": 0.001036908,
               "unit": "m\u00b3/s"
             },
             "head_pa": {
-              "value": 119617.16507081532,
+              "value": 71511.92596593623,
               "unit": "Pa"
             },
             "power_w": {
-              "value": 50.354509709838915,
+              "value": 111.1645744258681,
               "unit": "W"
             }
           },
           {
             "flow_fraction": 0.7,
             "flow_m3_s": {
-              "value": 0.006999999999999999,
+              "value": 0.001209726,
               "unit": "m\u00b3/s"
             },
             "head_pa": {
-              "value": 157869.31579650953,
+              "value": 94380.59175578527,
               "unit": "Pa"
             },
             "power_w": {
-              "value": 76.347479441704,
+              "value": 168.54766553245602,
               "unit": "W"
             }
           },
           {
             "flow_fraction": 0.8,
             "flow_m3_s": {
-              "value": 0.008,
+              "value": 0.001382544,
               "unit": "m\u00b3/s"
             },
             "head_pa": {
-              "value": 200762.7940975245,
+              "value": 120024.02882326405,
               "unit": "Pa"
             },
             "power_w": {
-              "value": 109.48962303909767,
+              "value": 241.7135509674482,
               "unit": "W"
             }
           },
           {
             "flow_fraction": 0.9,
             "flow_m3_s": {
-              "value": 0.009000000000000001,
+              "value": 0.001555362,
               "unit": "m\u00b3/s"
             },
             "head_pa": {
-              "value": 248174.85208683283,
+              "value": 148368.85357159213,
               "unit": "Pa"
             },
             "power_w": {
-              "value": 150.4820750250301,
+              "value": 332.21008257797496,
               "unit": "W"
             }
           },
           {
             "flow_fraction": 1.0,
             "flow_m3_s": {
-              "value": 0.01,
+              "value": 0.00172818,
               "unit": "m\u00b3/s"
             },
             "head_pa": {
-              "value": 300000.0,
+              "value": 179352.0,
               "unit": "Pa"
             },
             "power_w": {
-              "value": 200.0,
+              "value": 441.52778,
               "unit": "W"
             }
           }
@@ -1063,14 +1088,14 @@
     ]
   },
   "performance": {
-    "annual_electricity_kwh": 12911.53520470026,
-    "annual_gas_therm": 1113.4526604248842,
-    "site_eui_kwh_per_m2": 1.3898315613240322,
+    "annual_electricity_kwh": 13935.658542209541,
+    "annual_gas_therm": 2447.6259029543253,
+    "site_eui_kwh_per_m2": 4.389183792821902,
     "unmet_hours": 0.0,
-    "conditioned_floor_area_m2": 9290.0,
+    "conditioned_floor_area_m2": 3175.0,
     "estimation_method": "energyplus_sql_facility_meter"
   },
+  "annual_runtime_s": 118.94,
   "preset_id": "acme_office_cz6a",
-  "title": "ACME building, 2-story office",
-  "annual_runtime_s": 107.16
+  "title": "ACME building, 2-story office"
 }

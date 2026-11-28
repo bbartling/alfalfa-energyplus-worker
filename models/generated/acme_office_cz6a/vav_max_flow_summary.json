@@ -1,0 +1,300 @@
+{
+  "test_hour": 14,
+  "reporting_frequency": "Zone Timestep",
+  "vavs": [
+    {
+      "id": "vav-f1-north-01",
+      "zone": "zone-f1-north-01",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.03930908290086484,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f1-north-02",
+      "zone": "zone-f1-north-02",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.03933839379100786,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f1-north-03",
+      "zone": "zone-f1-north-03",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.03935651540899551,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f1-north-04",
+      "zone": "zone-f1-north-04",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.039377335757894844,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f1-south-01",
+      "zone": "zone-f1-south-01",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.039554238798359016,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f1-south-02",
+      "zone": "zone-f1-south-02",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.03956737231525583,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f1-south-03",
+      "zone": "zone-f1-south-03",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.03957265924023068,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f1-south-04",
+      "zone": "zone-f1-south-04",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.03957333911751156,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f1-east-01",
+      "zone": "zone-f1-east-01",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.06076265473325126,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f1-east-02",
+      "zone": "zone-f1-east-02",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.06076678020874633,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f1-east-03",
+      "zone": "zone-f1-east-03",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.060781320628766816,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f1-west-01",
+      "zone": "zone-f1-west-01",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.05985468800683907,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f1-west-02",
+      "zone": "zone-f1-west-02",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.05907810508778548,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f1-west-03",
+      "zone": "zone-f1-west-03",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.05788445618602351,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f1-core-01",
+      "zone": "zone-f1-core-01",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.0681837699677818,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f1-core-02",
+      "zone": "zone-f1-core-02",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.0681837699677818,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f1-core-03",
+      "zone": "zone-f1-core-03",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.0681837699677818,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f1-core-04",
+      "zone": "zone-f1-core-04",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.0681837699677818,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-north-01",
+      "zone": "zone-f2-north-01",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.039802775305489445,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-north-02",
+      "zone": "zone-f2-north-02",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.03981431981880439,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-north-03",
+      "zone": "zone-f2-north-03",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.03981898030594245,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-north-04",
+      "zone": "zone-f2-north-04",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.039819056912597475,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-south-01",
+      "zone": "zone-f2-south-01",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.03981919677863698,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-south-02",
+      "zone": "zone-f2-south-02",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.03981905678971799,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-south-03",
+      "zone": "zone-f2-south-03",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.03981905693440462,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-south-04",
+      "zone": "zone-f2-south-04",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.039819056912597475,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-east-01",
+      "zone": "zone-f2-east-01",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.06007660506836679,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-east-02",
+      "zone": "zone-f2-east-02",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.06007700736027562,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-east-03",
+      "zone": "zone-f2-east-03",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.06007700749021106,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-west-01",
+      "zone": "zone-f2-west-01",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.06002719429804507,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-west-02",
+      "zone": "zone-f2-west-02",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.05988798144693397,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-west-03",
+      "zone": "zone-f2-west-03",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.059531034169486845,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-core-01",
+      "zone": "zone-f2-core-01",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.0681837699677818,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-core-02",
+      "zone": "zone-f2-core-02",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.0681837699677818,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-core-03",
+      "zone": "zone-f2-core-03",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.0681837699677818,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    },
+    {
+      "id": "vav-f2-core-04",
+      "zone": "zone-f2-core-04",
+      "design_max_airflow_m3_s": null,
+      "avg_mass_flow_kg_s": 0.0681837699677818,
+      "avg_damper_position": 0.0,
+      "max_damper_position": 0.0
+    }
+  ],
+  "fan": {
+    "avg_mass_flow_kg_s": 1.8984554315152973,
+    "avg_electric_power_w": null,
+    "avg_outlet_pressure_pa": 98825.59562357029,
+    "ahu_id": "rtu-1"
+  }
+}
