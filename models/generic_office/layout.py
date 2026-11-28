@@ -45,6 +45,7 @@ class AhuSpec:
     floor: int
     vavs: list[VavSpec] = field(default_factory=list)
     gas_preheat: bool = False
+    heating_coil_gas: bool = False
 
 
 @dataclass
@@ -99,6 +100,7 @@ def layout_from_dict(raw: dict[str, Any]) -> Layout:
                 floor=int(ahu_raw.get("floor", vavs[0].floor if vavs else 1)),
                 vavs=vavs,
                 gas_preheat=bool(ahu_raw.get("gas_preheat", False)),
+                heating_coil_gas=bool(ahu_raw.get("heating_coil_gas", False)),
             )
         )
     if not ahus:

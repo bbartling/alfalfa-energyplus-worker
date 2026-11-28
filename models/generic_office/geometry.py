@@ -55,14 +55,42 @@ def zone_rectangles(building: BuildingSpec) -> dict[PerimeterLabel, Rect2D]:
     }
 
 
-def zone_for_vav(vav: VavSpec, rects: dict[PerimeterLabel, Rect2D]) -> Rect2D:
+def zone_for_vav(vav: VavSpec, rects: dict[PerimeterLabel, Rect2D], peers: list[VavSpec]) -> Rect2D:
     label = vav.perimeter or _perimeter_from_zone_name(vav.zone)
-    return rects[label]
+    base = rects[label]
+    siblings = sorted(
+        [p for p in peers if p.floor == vav.floor and (p.perimeter or _perimeter_from_zone_name(p.zone)) == label],
+        key=lambda p: p.id,
+    )
+    if len(siblings) <= 1:
+        return base
+    index = siblings.index(vav)
+    return _subdivide_rect(base, label, index, len(siblings))
+
+
+def _subdivide_rect(rect: Rect2D, label: PerimeterLabel, index: int, count: int) -> Rect2D:
+    if label in ("north", "south"):
+        step = rect.width / count
+        x0 = rect.x0 + index * step
+        return Rect2D(x0, rect.y0, x0 + step, rect.y1)
+    if label in ("east", "west"):
+        step = rect.depth / count
+        y0 = rect.y0 + index * step
+        return Rect2D(rect.x0, y0, rect.x1, y0 + step)
+    # core: up to 4 tiles in a 2×N strip
+    cols = 2 if count > 2 else count
+    rows = (count + cols - 1) // cols
+    col = index % cols
+    row = index // cols
+    step_x = rect.width / cols
+    step_y = rect.depth / rows
+    return Rect2D(rect.x0 + col * step_x, rect.y0 + row * step_y, rect.x0 + (col + 1) * step_x, rect.y0 + (row + 1) * step_y)
 
 
 def _perimeter_from_zone_name(zone: str) -> PerimeterLabel:
+    parts = zone.split("-")
     for label in ("north", "east", "south", "west", "core"):
-        if zone.endswith(label):
+        if label in parts:
             return label  # type: ignore[return-value]
     return "core"
 
@@ -79,14 +107,19 @@ def add_geometry(doc: IdfDocument, layout: Layout, design: dict) -> None:
     story_height = building.floor_to_floor_m * float(design.get("story_height_fraction", 0.88))
     wall_height = story_height
     vavs = layout.all_vavs()
+    all_vavs = vavs
     floor_mult = design.get("lighting_w_per_m2", 10.8)
     equip_mult = design.get("equipment_w_per_m2", 10.8)
     people_per_m2 = design.get("people_per_m2", 0.05)
+    people_per_zone = design.get("floor_area_per_person_m2")
 
-    doc.extend(_envelope_materials(design))
+    if design.get("envelope_preset") == "acme_901_cz6a":
+        doc.extend(_acme_envelope_materials(design))
+    else:
+        doc.extend(_envelope_materials(design))
 
     for vav in vavs:
-        rect = zone_for_vav(vav, rects)
+        rect = zone_for_vav(vav, rects, all_vavs)
         z_elev = (vav.floor - 1) * building.floor_to_floor_m
         zone_name = vav.zone
         volume = max(rect.area_m2 * wall_height, 1.0)
@@ -154,6 +187,10 @@ def add_geometry(doc: IdfDocument, layout: Layout, design: dict) -> None:
                 ],
             )
         )
+        if people_per_zone:
+            people_def = ("People", area / people_per_zone)
+        else:
+            people_def = ("People", people_per_m2 * area)
         doc.add(
             IdfObject(
                 "People",
@@ -161,8 +198,8 @@ def add_geometry(doc: IdfDocument, layout: Layout, design: dict) -> None:
                     f"{zone_name} People",
                     zone_name,
                     f"{zone_name} Occupancy Schedule",
-                    "People",
-                    people_per_m2 * area,
+                    people_def[0],
+                    people_def[1],
                     "",
                     "",
                     0.3,
@@ -171,6 +208,31 @@ def add_geometry(doc: IdfDocument, layout: Layout, design: dict) -> None:
                 ],
             )
         )
+
+
+def _acme_envelope_materials(design: dict) -> list[IdfObject]:
+    """ASHRAE 90.1-2007 CZ6A-style steel-framed wall + R-30ci roof (starter-derived, generic names)."""
+    u_glass = design.get("glazing_u_value_w_m2k", 1.82)
+    shgc = design.get("glazing_shgc", 0.35)
+    vt = design.get("glazing_vt", 0.6)
+    return [
+        IdfObject("Material", ["Masonry Veneer", "MediumRough", 0.1016, 0.89, 1920, 790, 0.9, 0.7, 0.7]),
+        IdfObject("Material", ["XPS CI", "MediumSmooth", 0.0508, 0.029, 29, 1210, 0.9, 0.7, 0.7]),
+        IdfObject("Material", ["Fiberglass Batt R13", "MediumRough", 0.089, 0.043, 12, 840, 0.9, 0.7, 0.7]),
+        IdfObject("Material", ["Gypsum Board", "MediumSmooth", 0.0159, 0.16, 800, 1090, 0.9, 0.7, 0.7]),
+        IdfObject("Material", ["Roof Membrane", "VeryRough", 0.0095, 0.16, 1120, 1460, 0.9, 0.7, 0.7]),
+        IdfObject("Material", ["Polyiso Roof R30", "MediumSmooth", 0.1524, 0.025, 32, 920, 0.9, 0.7, 0.7]),
+        IdfObject("Material", ["Concrete Slab", "MediumRough", 0.1524, 1.31, 2240, 836.8, 0.9, 0.7, 0.7]),
+        IdfObject(
+            "Construction",
+            ["Ext Wall", "Masonry Veneer", "XPS CI", "Fiberglass Batt R13", "Gypsum Board"],
+        ),
+        IdfObject("Construction", ["Ext Roof", "Roof Membrane", "Polyiso Roof R30", "Concrete Slab"]),
+        IdfObject("Construction", ["Ext Floor", "XPS CI", "Concrete Slab"]),
+        IdfObject("Construction", ["Int Partition", "Gypsum Board", "Gypsum Board"]),
+        IdfObject("WindowMaterial:SimpleGlazingSystem", ["LowE Argon Glazing", u_glass, shgc, vt]),
+        IdfObject("Construction", ["Window", "LowE Argon Glazing"]),
+    ]
 
 
 def _envelope_materials(design: dict) -> list[IdfObject]:
@@ -213,14 +275,17 @@ def _envelope_materials(design: dict) -> list[IdfObject]:
 
 def _wall_boundary(zone: str, wall_tag: str, footprint: Rect2D) -> tuple[str, str]:
     """Return (outside_boundary, construction) for a zone wall."""
-    if zone.endswith("-north") and wall_tag == "Wall-N":
+    perim = _perimeter_from_zone_name(zone)
+    if perim == "north" and wall_tag == "Wall-N":
         return "Outdoors", "Ext Wall"
-    if zone.endswith("-south") and wall_tag == "Wall-S":
+    if perim == "south" and wall_tag == "Wall-S":
         return "Outdoors", "Ext Wall"
-    if zone.endswith("-east") and wall_tag == "Wall-E":
+    if perim == "east" and wall_tag == "Wall-E":
         return "Outdoors", "Ext Wall"
-    if zone.endswith("-west") and wall_tag == "Wall-W":
+    if perim == "west" and wall_tag == "Wall-W":
         return "Outdoors", "Ext Wall"
+    if wall_tag in ("Wall-N", "Wall-S", "Wall-E", "Wall-W"):
+        return "Adiabatic", "Int Partition"
     return "Adiabatic", "Int Partition"
 
 

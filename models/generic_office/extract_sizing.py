@@ -212,6 +212,8 @@ def _curves(idf: str) -> dict[str, Any]:
     for name in set(re.findall(r"Fan:VariableVolume,\s*\n\s*([^,;]+)", idf, re.IGNORECASE)):
         pr = _regex_number(idf, name, "Pressure Rise") or 600.0
         max_flow = _regex_number(idf, name, "Maximum Flow Rate") or 1.0
+        design_power = _regex_number(idf, name, "Rated Power Consumption") or _regex_number(idf, name, "Design Electric Power Consumption") or 5000.0
+        coeffs = _regex_coefficients(idf, name)
         points = []
         for frac in [i / 10 for i in range(0, 11)]:
             flow = max_flow * frac
@@ -225,7 +227,18 @@ def _curves(idf: str) -> dict[str, Any]:
                     "power_w": {"value": power, "unit": "W"},
                 }
             )
-        fans.append({"fan_id": name.strip(), "curve_points": points})
+        fans.append(
+            {
+                "fan_id": name.strip(),
+                "design": {
+                    "flow_m3_s": {"value": max_flow, "unit": "m³/s"},
+                    "pressure_pa": {"value": pr, "unit": "Pa"},
+                    "power_w": {"value": design_power, "unit": "W"},
+                },
+                "part_load_coefficients": dict(zip(["c1", "c2", "c3", "c4", "c5"], coeffs, strict=False)) if coeffs else None,
+                "curve_points": points,
+            }
+        )
     pump_curves = []
     for pname in set(re.findall(r"Pump:VariableSpeed,\s*\n\s*([^,;]+)", idf, re.IGNORECASE)):
         design_flow = _regex_number(idf, pname, "Design Maximum Flow Rate") or 0.01

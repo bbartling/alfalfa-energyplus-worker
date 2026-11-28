@@ -1,0 +1,248 @@
+{
+  "schema_version": "1.1",
+  "climate": {
+    "ashrae_climate_zone": "4A",
+    "weather_file": "USA_IL_Chicago-OHare.Intl.AP.725300_TMY3.epw"
+  },
+  "building": {
+    "floors": 2,
+    "footprint_length_m": 76.2,
+    "footprint_width_m": 60.96,
+    "floor_to_floor_m": 3.96,
+    "total_area_m2": 9290
+  },
+  "ahus": [
+    {
+      "id": "rtu-1",
+      "floor": 1,
+      "gas_preheat": false,
+      "heating_coil_gas": true,
+      "vavs": [
+        {
+          "id": "vav-f1-north-01",
+          "zone": "zone-f1-north-01",
+          "floor": 1,
+          "perimeter": "north",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f1-north-02",
+          "zone": "zone-f1-north-02",
+          "floor": 1,
+          "perimeter": "north",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f1-north-03",
+          "zone": "zone-f1-north-03",
+          "floor": 1,
+          "perimeter": "north",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f1-south-01",
+          "zone": "zone-f1-south-01",
+          "floor": 1,
+          "perimeter": "south",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f1-south-02",
+          "zone": "zone-f1-south-02",
+          "floor": 1,
+          "perimeter": "south",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f1-south-03",
+          "zone": "zone-f1-south-03",
+          "floor": 1,
+          "perimeter": "south",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f1-east-01",
+          "zone": "zone-f1-east-01",
+          "floor": 1,
+          "perimeter": "east",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f1-east-02",
+          "zone": "zone-f1-east-02",
+          "floor": 1,
+          "perimeter": "east",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f1-east-03",
+          "zone": "zone-f1-east-03",
+          "floor": 1,
+          "perimeter": "east",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f1-west-01",
+          "zone": "zone-f1-west-01",
+          "floor": 1,
+          "perimeter": "west",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f1-west-02",
+          "zone": "zone-f1-west-02",
+          "floor": 1,
+          "perimeter": "west",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f1-west-03",
+          "zone": "zone-f1-west-03",
+          "floor": 1,
+          "perimeter": "west",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f1-core-01",
+          "zone": "zone-f1-core-01",
+          "floor": 1,
+          "perimeter": "core",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f1-core-02",
+          "zone": "zone-f1-core-02",
+          "floor": 1,
+          "perimeter": "core",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f1-core-03",
+          "zone": "zone-f1-core-03",
+          "floor": 1,
+          "perimeter": "core",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f1-core-04",
+          "zone": "zone-f1-core-04",
+          "floor": 1,
+          "perimeter": "core",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f2-north-01",
+          "zone": "zone-f2-north-01",
+          "floor": 2,
+          "perimeter": "north",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f2-north-02",
+          "zone": "zone-f2-north-02",
+          "floor": 2,
+          "perimeter": "north",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f2-north-03",
+          "zone": "zone-f2-north-03",
+          "floor": 2,
+          "perimeter": "north",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f2-south-01",
+          "zone": "zone-f2-south-01",
+          "floor": 2,
+          "perimeter": "south",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f2-south-02",
+          "zone": "zone-f2-south-02",
+          "floor": 2,
+          "perimeter": "south",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f2-south-03",
+          "zone": "zone-f2-south-03",
+          "floor": 2,
+          "perimeter": "south",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f2-east-01",
+          "zone": "zone-f2-east-01",
+          "floor": 2,
+          "perimeter": "east",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f2-east-02",
+          "zone": "zone-f2-east-02",
+          "floor": 2,
+          "perimeter": "east",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f2-east-03",
+          "zone": "zone-f2-east-03",
+          "floor": 2,
+          "perimeter": "east",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f2-west-01",
+          "zone": "zone-f2-west-01",
+          "floor": 2,
+          "perimeter": "west",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f2-west-02",
+          "zone": "zone-f2-west-02",
+          "floor": 2,
+          "perimeter": "west",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f2-west-03",
+          "zone": "zone-f2-west-03",
+          "floor": 2,
+          "perimeter": "west",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f2-core-01",
+          "zone": "zone-f2-core-01",
+          "floor": 2,
+          "perimeter": "core",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f2-core-02",
+          "zone": "zone-f2-core-02",
+          "floor": 2,
+          "perimeter": "core",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f2-core-03",
+          "zone": "zone-f2-core-03",
+          "floor": 2,
+          "perimeter": "core",
+          "reheat": "hot_water"
+        },
+        {
+          "id": "vav-f2-core-04",
+          "zone": "zone-f2-core-04",
+          "floor": 2,
+          "perimeter": "core",
+          "reheat": "hot_water"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "title": "ACME building, 2-story office",
+  "scenario_runtimes_s": {
+    "recirc": 17.54,
+    "max_cool": 31.22
+  },
+  "scenario_mechanisms": {
+    "recirc": {
+      "title": "100% recirculation (OA damper forced closed)",
+      "mechanisms": [
+        "EMS actuator **Outdoor Air Controller** / **Air Mass Flow Rate** held at **0 kg/s** each timestep (100% recirculation)."
+      ]
+    },
+    "max_cool": {
+      "title": "Maximum cooling / VAV airflow demand",
+      "mechanisms": [
+        "EMS **Fan** / **Fan Air Mass Flow Rate** set to **50 kg/s** (high demand setpoint; autosize caps actual flow)."
+      ]
+    }
+  }
+}

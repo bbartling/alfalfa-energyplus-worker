@@ -17,6 +17,7 @@ from generic_office.hvac import add_hvac  # noqa: E402
 from generic_office.idf_writer import IdfDocument, IdfObject  # noqa: E402
 from generic_office.layout import load_layout  # noqa: E402
 from generic_office.points import add_output_requests  # noqa: E402
+from generic_office.scenarios import apply_scenario  # noqa: E402
 from generic_office.schedules import add_schedules  # noqa: E402
 
 DEFAULT_DESIGN = MODELS_ROOT / "generic_office" / "design_values.json"
@@ -44,7 +45,7 @@ def _merge_design(base: dict, overrides: dict | None) -> dict:
 
 def add_simulation_header(doc: IdfDocument, layout, design: dict) -> None:
     bld = layout.building
-    site_name = design.get("site_name", "Chicago OHare")
+    site_name = design.get("site_name", "Generic Office Site")
     winter_t = design.get("winter_design_db_c", -17.3)
     summer_t = design.get("summer_design_db_c", 33.3)
     doc.add(
@@ -200,7 +201,7 @@ def add_simulation_header(doc: IdfDocument, layout, design: dict) -> None:
         IdfObject(
             "Building",
             [
-                f"Generic Office {bld.floors}F",
+                design.get("building_name", f"Generic Office {bld.floors}F"),
                 0,
                 "City",
                 0.04,
@@ -227,6 +228,9 @@ def build_idf(
     add_schedules(doc, layout)
     add_geometry(doc, layout, design)
     add_hvac(doc, layout, design)
+    scenario = design.get("scenario")
+    if scenario:
+        apply_scenario(doc, layout, str(scenario))
     add_output_requests(doc, layout)
     doc.write(out_path)
     return out_path
