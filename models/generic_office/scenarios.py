@@ -15,7 +15,7 @@ SCENARIO_META = {
     "max_cool": {
         "title": "Maximum cooling / VAV airflow demand",
         "mechanisms": [
-            "Prefers **annual expanded IDF** (EIO autosize fill-in, no re-autosize); falls back to **1-day -x** if expand inputs still hold Autosize.",
+            "**Hard-sized** annual expanded IDF (`eio_hard_size`); **VAV min = 1.0 × max**; **no sizing** simulation.",
             "Terminal demand should approach **autosized maximum**; fan **VFD** tracks aggregate zone flow.",
         ],
     },

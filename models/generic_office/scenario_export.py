@@ -225,10 +225,17 @@ def export_vav_max_flow_summary(
         fan_pressure = _avg("Fan Pressure Rise", "%SUPPLY FAN%", ZONE_TIMESTEP)
         if fan_pressure is None:
             fan_pressure = _avg("Fan Pressure Rise", "%SUPPLY FAN%", "Hourly")
+        pressure_note = None
+        if fan_pressure is None and design_values:
+            fans = design_values.get("curves", {}).get("fans") or []
+            if fans:
+                fan_pressure = (fans[0].get("design") or {}).get("pressure_pa", {}).get("value")
+                pressure_note = "rated design (Fan Pressure Rise not reported for this fan type)"
         summary["fan"] = {
             "avg_mass_flow_kg_s": fan_flow,
             "avg_electric_power_w": fan_power,
             "avg_pressure_rise_pa": fan_pressure,
+            "pressure_rise_note": pressure_note,
             "ahu_id": layout["ahus"][0]["id"],
         }
     out_path.parent.mkdir(parents=True, exist_ok=True)

@@ -22,6 +22,8 @@ from generic_office.scenario_export import export_scenario_csv, export_vav_max_f
 from generic_office.scenario_idf import build_scenario_from_annual_expanded  # noqa: E402
 from generic_office.scenarios import SCENARIO_META, scenario_design_overrides  # noqa: E402
 from generic_office.sizing_sanity import sizing_sanity_markdown, sizing_sanity_report  # noqa: E402
+from generic_office.weather import ensure_madison_ddy  # noqa: E402
+from generic_office.zone_sizing_report import write_zone_sizing_report  # noqa: E402
 from run_generic_office import _default_weather, _discover_energyplus  # noqa: E402
 
 DEFAULT_PRESET = "acme_office_cz6a"
@@ -39,6 +41,7 @@ def main() -> None:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     layout = json.loads(layout_path.read_text(encoding="utf-8"))
     epw = _default_weather(layout["climate"]["weather_file"])
+    ensure_madison_ddy(epw.parent)
     ep_bin = os.environ.get("ENERGYPLUS_BIN", _discover_energyplus())
 
     annual_idf = args.out_dir / "annual.idf"
@@ -55,6 +58,14 @@ def main() -> None:
         design_values["annual_runtime_s"] = round(time.perf_counter() - t0, 2)
         _stamp_input_design(design_values, design_path)
         sanity = sizing_sanity_report(design_values, layout, run_dir)
+        zone_meta = write_zone_sizing_report(run_dir, args.out_dir / "zone_sizing.md")
+        sanity["envelope"] = {
+            "total_window_area_m2": zone_meta.get("total_window_area_m2"),
+            "glazing_u_w_m2k": design_values.get("_input_glazing_u_value_w_m2k"),
+            "glazing_shgc": design_values.get("_input_glazing_shgc"),
+            "window_wall_ratio": design_values.get("_input_window_wall_ratio"),
+            "design_days_used": zone_meta.get("design_days"),
+        }
         design_values["sizing_sanity"] = sanity
         (args.out_dir / "design_values.json").write_text(json.dumps(design_values, indent=2) + "\n", encoding="utf-8")
         (args.out_dir / "sizing_sanity.md").write_text(sizing_sanity_markdown(sanity) + "\n", encoding="utf-8")
@@ -67,7 +78,7 @@ def main() -> None:
         run_dir = args.out_dir / f"ep-{scenario}"
         annual_exp = args.out_dir / "ep-annual" / "eplusout.expidf"
         annual_eio = args.out_dir / "ep-annual" / "eplusout.eio"
-        if scenario == "max_cool" and annual_exp.is_file() and annual_eio.is_file():
+        if annual_exp.is_file() and annual_eio.is_file():
             build_scenario_from_annual_expanded(
                 annual_exp,
                 layout_path,
@@ -82,24 +93,13 @@ def main() -> None:
             ep_cmd = [ep_bin, "-x", "-w", str(epw), "-d", str(run_dir), "-r", str(idf)]
         run_dir.mkdir(parents=True, exist_ok=True)
         t0 = time.perf_counter()
-        ok = False
         try:
             subprocess.run(ep_cmd, check=True)
-            ok = True
         except subprocess.CalledProcessError:
-            if scenario == "max_cool" and annual_exp.is_file():
-                overrides = scenario_design_overrides(scenario)
-                build_idf(layout_path, design_path, idf, design_overrides=overrides)
-                t0 = time.perf_counter()
-                try:
-                    subprocess.run([ep_bin, "-x", "-w", str(epw), "-d", str(run_dir), "-r", str(idf)], check=True)
-                    ok = True
-                except subprocess.CalledProcessError:
-                    pass
-        scenario_runtimes[scenario] = round(time.perf_counter() - t0, 2)
-        if not ok:
+            scenario_runtimes[scenario] = round(time.perf_counter() - t0, 2)
             print(f"scenario {scenario} failed; see {run_dir}/eplusout.err", file=sys.stderr)
             continue
+        scenario_runtimes[scenario] = round(time.perf_counter() - t0, 2)
         export_scenario_csv(
             run_dir,
             layout,
@@ -181,13 +181,13 @@ def _write_summary(out_dir: Path, title: str, design_values: dict, runtimes: dic
                 if dmax is not None and ach is not None
                 else f"| {row['id']} | — | — | — | — |"
             )
-        if design_flow and achieved < 0.85 * design_flow:
+        if design_flow and (achieved < 0.85 * design_flow or achieved > 2.0 * design_flow):
             lines.extend(
                 [
                     "",
-                    "_Shortfall_: if achieved total flow is below design, check cooling setpoint forcing, "
-                    "VAV minimum fraction patch (should be 1.0), and whether zone loads at hour 14 still modulate dampers "
-                    "(duct-static / SAT reset may limit fan flow even at terminal max).",
+                    "_Note_: totals outside 0.85–2.0× design usually mean the **1-day -x fallback** re-autosized the plant "
+                    "(min flow 1.0 on all zones inflates design air). Prefer the **expanded-IDF** max_cool path once "
+                    "remaining RTU/plant Autosize fields are filled from annual EIO.",
                 ]
             )
     if (out_dir / "sizing_sanity.md").is_file():
@@ -275,6 +275,10 @@ def _stamp_input_design(design_values: dict, design_path: Path) -> None:
         design_values["_input_lighting_w_per_m2"] = design.get("lighting_w_per_m2")
         design_values["_input_equipment_w_per_m2"] = design.get("equipment_w_per_m2")
         design_values["_input_floor_area_per_person_m2"] = design.get("floor_area_per_person_m2")
+        design_values["_input_glazing_u_value_w_m2k"] = design.get("glazing_u_value_w_m2k")
+        design_values["_input_glazing_shgc"] = design.get("glazing_shgc")
+        design_values["_input_window_wall_ratio"] = design.get("window_wall_ratio")
+        design_values["_input_use_madison_ddy"] = design.get("use_madison_ddy")
 
 
 if __name__ == "__main__":

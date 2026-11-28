@@ -129,74 +129,75 @@ def add_simulation_header(doc: IdfDocument, layout, design: dict) -> None:
             ],
         )
     )
-    winter_name = f"{site_name} Winter Design Day"
-    summer_name = f"{site_name} Summer Design Day"
-    doc.add(
-        IdfObject(
-            "SizingPeriod:DesignDay",
-            [
-                winter_name,
-                1,
-                21,
-                "WinterDesignDay",
-                winter_t,
-                0.0,
-                "",
-                "",
-                "Wetbulb",
-                winter_t,
-                "",
-                "",
-                "",
-                "",
-                98934.0,
-                4.9,
-                270.0,
-                "No",
-                "No",
-                "No",
-                "ASHRAEClearSky",
-                "",
-                "",
-                "",
-                "",
-                0.0,
-            ],
+    if not design.get("use_madison_ddy"):
+        winter_name = f"{site_name} Winter Design Day"
+        summer_name = f"{site_name} Summer Design Day"
+        doc.add(
+            IdfObject(
+                "SizingPeriod:DesignDay",
+                [
+                    winter_name,
+                    1,
+                    21,
+                    "WinterDesignDay",
+                    winter_t,
+                    0.0,
+                    "",
+                    "",
+                    "Wetbulb",
+                    winter_t,
+                    "",
+                    "",
+                    "",
+                    "",
+                    98934.0,
+                    4.9,
+                    270.0,
+                    "No",
+                    "No",
+                    "No",
+                    "ASHRAEClearSky",
+                    "",
+                    "",
+                    "",
+                    "",
+                    0.0,
+                ],
+            )
         )
-    )
-    doc.add(
-        IdfObject(
-            "SizingPeriod:DesignDay",
-            [
-                summer_name,
-                7,
-                21,
-                "SummerDesignDay",
-                summer_t,
-                10.0,
-                "",
-                "",
-                "Wetbulb",
-                summer_t - 10.5,
-                "",
-                "",
-                "",
-                "",
-                98934.0,
-                5.2,
-                230.0,
-                "No",
-                "No",
-                "No",
-                "ASHRAEClearSky",
-                "",
-                "",
-                "",
-                "",
-                1.0,
-            ],
+        doc.add(
+            IdfObject(
+                "SizingPeriod:DesignDay",
+                [
+                    summer_name,
+                    7,
+                    21,
+                    "SummerDesignDay",
+                    summer_t,
+                    10.0,
+                    "",
+                    "",
+                    "Wetbulb",
+                    summer_t - 10.5,
+                    "",
+                    "",
+                    "",
+                    "",
+                    98934.0,
+                    5.2,
+                    230.0,
+                    "No",
+                    "No",
+                    "No",
+                    "ASHRAEClearSky",
+                    "",
+                    "",
+                    "",
+                    "",
+                    1.0,
+                ],
+            )
         )
-    )
     doc.add(
         IdfObject(
             "Building",
@@ -233,6 +234,12 @@ def build_idf(
         apply_scenario(doc, layout, str(scenario))
     add_output_requests(doc, layout)
     doc.write(out_path)
+    if design.get("use_madison_ddy"):
+        from generic_office.weather import ensure_madison_ddy, inject_madison_design_days
+
+        weather_dir = out_path.parent / "weather"
+        ddy = Path(design["madison_ddy_path"]) if design.get("madison_ddy_path") else ensure_madison_ddy(weather_dir)
+        inject_madison_design_days(out_path, ddy)
     return out_path
 
 

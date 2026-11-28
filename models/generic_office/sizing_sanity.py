@@ -189,12 +189,24 @@ def sizing_sanity_markdown(report: dict) -> str:
     if zm.get("zone_multipliers"):
         uniq = {(m["zone_multiplier"], m["zone_list_multiplier"]) for m in zm["zone_multipliers"]}
         lines.append(f"- Zone / list multipliers in use: {sorted(uniq)}")
+    env = report.get("envelope") or {}
     lines.extend(
         [
             f"- Internal gains preset: **{gains.get('lighting_w_per_m2')} W/m²** LPD, "
             f"**{gains.get('equipment_w_per_m2')} W/m²** EPD, "
             f"**{gains.get('floor_area_per_person_m2')} m²/person** (62.1 OA via design inputs)",
             f"- VAV terminals on air loop: **{report['vav_terminals_on_loop']}**",
+        ]
+    )
+    if env.get("design_days_used"):
+        lines.append(f"- Cooling sizing design day(s): **{', '.join(env['design_days_used'])}**")
+    if env.get("total_window_area_m2") is not None:
+        lines.append(
+            f"- Fenestration: **{env.get('total_window_area_m2', 0):.0f} m²** total window area (EIO), "
+            f"WWR **{env.get('window_wall_ratio')}**, U **{env.get('glazing_u_w_m2k')} W/m²K**, SHGC **{env.get('glazing_shgc')}**"
+        )
+    lines.extend(
+        [
             "",
             "| Metric | Sized | Expected (low–high) | In range? |",
             "|--------|------:|----------------------:|:---------:|",

@@ -126,3 +126,16 @@ def test_export_timeseries_week_hourly_from_sqlite(tmp_path: Path) -> None:
     body = out_csv.read_text(encoding="utf-8")
     assert "Zone Mean Air Temperature" in body
     assert "ZONE-F1-CORE" in body
+
+
+def test_eio_hard_size_comment_match() -> None:
+    import sys
+
+    if str(MODELS) not in sys.path:
+        sys.path.insert(0, str(MODELS))
+    from generic_office.eio_hard_size import _comment_matches_metric
+
+    assert _comment_matches_metric(
+        "!- Rated Low Speed Air Flow Rate",
+        "Design Size Low Speed Rated Air Flow Rate [m3/s]",
+    )
