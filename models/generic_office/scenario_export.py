@@ -86,7 +86,7 @@ def _max_cool_queries(prefix: str, layout: dict) -> list[tuple[str, str, str]]:
         ("ahu_supply_flow", "Fan Air Mass Flow Rate", "SUPPLY FAN"),
         ("fan_speed", "Fan Part Load Ratio", "SUPPLY FAN"),
         ("fan_power", "Fan Electric Power", "SUPPLY FAN"),
-        ("fan_pressure_rise", "System Node Pressure", "SUPPLY FAN OUTLET"),
+        ("fan_pressure_rise", "Fan Pressure Rise", "SUPPLY FAN"),
         ("duct_static", "System Node Pressure", "SUPPLY FAN OUTLET"),
         ("oa_fraction", "Air System Outdoor Air Flow Fraction", prefix),
     ]
@@ -123,7 +123,7 @@ def _fan_operating_point(conn: sqlite3.Connection, period: int, prefix: str, fan
         return None
     design_flow = fan_curve.get("design", {}).get("flow_m3_s", {}).get("value")
     design_pressure = fan_curve.get("design", {}).get("pressure_pa", {}).get("value")
-    flow_m3_s = float(flow[0])
+    flow_m3_s = float(flow[0]) / 1.2
     power_w = float(power[0] or 0)
     frac = flow_m3_s / design_flow if design_flow else None
     return {
@@ -170,10 +170,10 @@ def export_vav_max_flow_summary(
                 JOIN Time t ON r.TimeIndex = t.TimeIndex
                 WHERE t.EnvironmentPeriodIndex=? AND COALESCE(t.WarmupFlag,0)=0 AND t.Hour=?
                   AND d.Name='System Node Mass Flow Rate'
-                  AND UPPER(d.KeyValue)=?
+                  AND UPPER(d.KeyValue) LIKE ?
                   AND d.ReportingFrequency=?
                 """,
-                (period, TEST_HOUR, inlet_key, ZONE_TIMESTEP),
+                (period, TEST_HOUR, f"%{zone.upper()} DAMPER OUTLET%", ZONE_TIMESTEP),
             ).fetchone()
             damper = conn.execute(
                 """
@@ -187,13 +187,18 @@ def export_vav_max_flow_summary(
                 """,
                 (period, TEST_HOUR, zone.upper(), ZONE_TIMESTEP),
             ).fetchone()
-            avg_flow = float(rows[0] or 0) if rows else 0.0
+            avg_kg_s = float(rows[0] or 0) if rows else 0.0
+            design_m3_s = design_by_zone.get(zone)
+            achieved_m3_s = avg_kg_s / 1.2 if avg_kg_s else 0.0
+            frac = (achieved_m3_s / design_m3_s) if design_m3_s else None
             summary["vavs"].append(
                 {
                     "id": vav["id"],
                     "zone": zone,
-                    "design_max_airflow_m3_s": design_by_zone.get(zone),
-                    "avg_mass_flow_kg_s": avg_flow,
+                    "design_max_airflow_m3_s": design_m3_s,
+                    "achieved_avg_airflow_m3_s": achieved_m3_s,
+                    "fraction_of_design_max": frac,
+                    "avg_mass_flow_kg_s": avg_kg_s,
                     "avg_damper_position": float(damper[0] or 0) if damper else None,
                     "max_damper_position": float(damper[1] or 0) if damper else None,
                 }
@@ -217,11 +222,13 @@ def export_vav_max_flow_summary(
         fan_power = _avg("Fan Electric Power", "%SUPPLY FAN%", ZONE_TIMESTEP)
         if fan_power is None:
             fan_power = _avg("Fan Electric Power", "%SUPPLY FAN%", "Hourly")
-        fan_pressure = _avg("System Node Pressure", "%SUPPLY FAN OUTLET%", ZONE_TIMESTEP)
+        fan_pressure = _avg("Fan Pressure Rise", "%SUPPLY FAN%", ZONE_TIMESTEP)
+        if fan_pressure is None:
+            fan_pressure = _avg("Fan Pressure Rise", "%SUPPLY FAN%", "Hourly")
         summary["fan"] = {
             "avg_mass_flow_kg_s": fan_flow,
             "avg_electric_power_w": fan_power,
-            "avg_outlet_pressure_pa": fan_pressure,
+            "avg_pressure_rise_pa": fan_pressure,
             "ahu_id": layout["ahus"][0]["id"],
         }
     out_path.parent.mkdir(parents=True, exist_ok=True)

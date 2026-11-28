@@ -112,6 +112,7 @@ POINT_CATALOG: dict[str, dict[str, str]] = {
 def add_output_requests(doc: IdfDocument, layout: Layout) -> None:
     doc.add(IdfObject("Output:VariableDictionary", ["IDF"]))
     doc.add(IdfObject("Output:SQLite", ["SimpleAndTabular"]))
+    doc.add(IdfObject("Output:Table:SummaryReports", ["AllSummary"]))
     doc.add(IdfObject("Output:Meter", ["Electricity:Facility", "hourly"]))
     doc.add(IdfObject("Output:Meter", ["NaturalGas:Facility", "hourly"]))
     doc.add(IdfObject("Output:Meter", ["Electricity:HVAC", "hourly"]))
@@ -125,6 +126,7 @@ def add_output_requests(doc: IdfDocument, layout: Layout) -> None:
         "System Node Temperature",
         "System Node Pressure",
         "Fan Part Load Ratio",
+        "Fan Pressure Rise",
         "Fan Electric Power",
         "Fan Runtime Fraction",
         "Coil Cooling Rate",

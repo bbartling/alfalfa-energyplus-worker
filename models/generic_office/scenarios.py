@@ -15,9 +15,8 @@ SCENARIO_META = {
     "max_cool": {
         "title": "Maximum cooling / VAV airflow demand",
         "mechanisms": [
-            "**VAV minimum flow fraction** set to **1.0** on all terminals (minimum = maximum cooling airflow setpoint).",
-            "**Internal gains** bumped (~2× lighting/equipment, higher occupant density) on the summer test day so terminal demand is near **maximum cooling airflow**; the RTU **VFD** and duct static respond.",
-            "No forced fan override—the RTU **VFD** tracks aggregate terminal demand.",
+            "Prefers **annual expanded IDF** (EIO autosize fill-in, no re-autosize); falls back to **1-day -x** if expand inputs still hold Autosize.",
+            "Terminal demand should approach **autosized maximum**; fan **VFD** tracks aggregate zone flow.",
         ],
     },
 }
@@ -57,10 +56,12 @@ def scenario_design_overrides(scenario: str) -> dict:
     if scenario == "max_cool":
         base.update(
             {
+                "max_cool_cooling_setpoint_c": 12.0,
+                "max_cool_heating_setpoint_c": 10.0,
+                "cooling_setpoint_c": 12.0,
+                "heating_setpoint_c": 10.0,
                 "vav_min_flow_fraction": 1.0,
-                "lighting_w_per_m2": 25.0,
-                "equipment_w_per_m2": 25.0,
-                "people_per_m2": 0.12,
+                "skip_sizing": True,
             }
         )
     return base

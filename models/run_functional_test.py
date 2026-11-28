@@ -19,7 +19,9 @@ from build_generic_office_vav import build_idf  # noqa: E402
 from generic_office.extract_sizing import extract_all  # noqa: E402
 from generic_office.presets import PRESETS, preset_paths  # noqa: E402
 from generic_office.scenario_export import export_scenario_csv, export_vav_max_flow_summary  # noqa: E402
+from generic_office.scenario_idf import build_scenario_from_annual_expanded  # noqa: E402
 from generic_office.scenarios import SCENARIO_META, scenario_design_overrides  # noqa: E402
+from generic_office.sizing_sanity import sizing_sanity_markdown, sizing_sanity_report  # noqa: E402
 from run_generic_office import _default_weather, _discover_energyplus  # noqa: E402
 
 DEFAULT_PRESET = "acme_office_cz6a"
@@ -32,6 +34,7 @@ def main() -> None:
     parser.add_argument("--skip-annual", action="store_true")
     args = parser.parse_args()
     layout_path, design_path, title = preset_paths(args.preset)
+    design_path = Path(design_path)
     args.out_dir = args.out_dir or MODELS_ROOT / "generated" / args.preset
     args.out_dir.mkdir(parents=True, exist_ok=True)
     layout = json.loads(layout_path.read_text(encoding="utf-8"))
@@ -50,38 +53,67 @@ def main() -> None:
         design_values["preset_id"] = args.preset
         design_values["title"] = title
         design_values["annual_runtime_s"] = round(time.perf_counter() - t0, 2)
+        _stamp_input_design(design_values, design_path)
+        sanity = sizing_sanity_report(design_values, layout, run_dir)
+        design_values["sizing_sanity"] = sanity
         (args.out_dir / "design_values.json").write_text(json.dumps(design_values, indent=2) + "\n", encoding="utf-8")
+        (args.out_dir / "sizing_sanity.md").write_text(sizing_sanity_markdown(sanity) + "\n", encoding="utf-8")
     elif (args.out_dir / "design_values.json").is_file():
         design_values = json.loads((args.out_dir / "design_values.json").read_text(encoding="utf-8"))
 
     scenario_runtimes: dict[str, float] = {}
     for scenario in ("recirc", "max_cool"):
-        overrides = scenario_design_overrides(scenario)
         idf = args.out_dir / f"scenario_{scenario}.idf"
-        build_idf(layout_path, design_path, idf, design_overrides=overrides)
         run_dir = args.out_dir / f"ep-{scenario}"
+        annual_exp = args.out_dir / "ep-annual" / "eplusout.expidf"
+        annual_eio = args.out_dir / "ep-annual" / "eplusout.eio"
+        if scenario == "max_cool" and annual_exp.is_file() and annual_eio.is_file():
+            build_scenario_from_annual_expanded(
+                annual_exp,
+                layout_path,
+                scenario,
+                idf,
+                sizing_eio=annual_eio,
+            )
+            ep_cmd = [ep_bin, "-w", str(epw), "-d", str(run_dir), "-r", str(idf)]
+        else:
+            overrides = scenario_design_overrides(scenario)
+            build_idf(layout_path, design_path, idf, design_overrides=overrides)
+            ep_cmd = [ep_bin, "-x", "-w", str(epw), "-d", str(run_dir), "-r", str(idf)]
         run_dir.mkdir(parents=True, exist_ok=True)
         t0 = time.perf_counter()
+        ok = False
         try:
-            subprocess.run([ep_bin, "-x", "-w", str(epw), "-d", str(run_dir), "-r", str(idf)], check=True)
-            scenario_runtimes[scenario] = round(time.perf_counter() - t0, 2)
-            export_scenario_csv(
+            subprocess.run(ep_cmd, check=True)
+            ok = True
+        except subprocess.CalledProcessError:
+            if scenario == "max_cool" and annual_exp.is_file():
+                overrides = scenario_design_overrides(scenario)
+                build_idf(layout_path, design_path, idf, design_overrides=overrides)
+                t0 = time.perf_counter()
+                try:
+                    subprocess.run([ep_bin, "-x", "-w", str(epw), "-d", str(run_dir), "-r", str(idf)], check=True)
+                    ok = True
+                except subprocess.CalledProcessError:
+                    pass
+        scenario_runtimes[scenario] = round(time.perf_counter() - t0, 2)
+        if not ok:
+            print(f"scenario {scenario} failed; see {run_dir}/eplusout.err", file=sys.stderr)
+            continue
+        export_scenario_csv(
+            run_dir,
+            layout,
+            scenario,
+            args.out_dir / f"scenario_{scenario}_1h.csv",
+            design_values=design_values,
+        )
+        if scenario == "max_cool":
+            export_vav_max_flow_summary(
                 run_dir,
                 layout,
-                scenario,
-                args.out_dir / f"scenario_{scenario}_1h.csv",
+                args.out_dir / "vav_max_flow_summary.json",
                 design_values=design_values,
             )
-            if scenario == "max_cool":
-                export_vav_max_flow_summary(
-                    run_dir,
-                    layout,
-                    args.out_dir / "vav_max_flow_summary.json",
-                    design_values=design_values,
-                )
-        except subprocess.CalledProcessError:
-            scenario_runtimes[scenario] = round(time.perf_counter() - t0, 2)
-            print(f"scenario {scenario} failed; see {run_dir}/eplusout.err", file=sys.stderr)
 
     _write_summary(args.out_dir, title, design_values, scenario_runtimes)
     print(f"{title}: artifacts in {args.out_dir}")
@@ -120,6 +152,47 @@ def _write_summary(out_dir: Path, title: str, design_values: dict, runtimes: dic
             f"**{pump.get('design', {}).get('head_pa', {}).get('value')} Pa**, "
             f"flow **{pump.get('design', {}).get('flow_m3_s', {}).get('value')} m³/s**"
         )
+    vav_summary_path = out_dir / "vav_max_flow_summary.json"
+    if vav_summary_path.is_file():
+        vav_data = json.loads(vav_summary_path.read_text(encoding="utf-8"))
+        fan = vav_data.get("fan") or {}
+        design_flow = fans[0].get("design", {}).get("flow_m3_s", {}).get("value") if fans else None
+        achieved = (fan.get("avg_mass_flow_kg_s") or 0) / 1.2
+        lines.extend(
+            [
+                "",
+                "## max_cool — VAV max vs achieved (hour 14)",
+                "",
+                f"- Fan avg mass flow → **{achieved:.3f} m³/s** vs design **{design_flow} m³/s** "
+                f"({100 * achieved / design_flow:.0f}% of design)" if design_flow else "",
+                f"- Fan **Fan Pressure Rise** avg: **{fan.get('avg_pressure_rise_pa')} Pa**",
+                "",
+                "| VAV | Design max (m³/s) | Achieved avg (m³/s) | Fraction of max | Avg damper |",
+                "|-----|------------------:|--------------------:|----------------:|-----------:|",
+            ]
+        )
+        for row in vav_data.get("vavs", []):
+            frac = row.get("fraction_of_design_max")
+            frac_s = f"{frac * 100:.0f}%" if frac is not None else "—"
+            dmax = row.get("design_max_airflow_m3_s")
+            ach = row.get("achieved_avg_airflow_m3_s")
+            lines.append(
+                f"| {row['id']} | {dmax:.4f} | {ach:.4f} | {frac_s} | {row.get('avg_damper_position') or '—'} |"
+                if dmax is not None and ach is not None
+                else f"| {row['id']} | — | — | — | — |"
+            )
+        if design_flow and achieved < 0.85 * design_flow:
+            lines.extend(
+                [
+                    "",
+                    "_Shortfall_: if achieved total flow is below design, check cooling setpoint forcing, "
+                    "VAV minimum fraction patch (should be 1.0), and whether zone loads at hour 14 still modulate dampers "
+                    "(duct-static / SAT reset may limit fan flow even at terminal max).",
+                ]
+            )
+    if (out_dir / "sizing_sanity.md").is_file():
+        lines.extend(["", "## Sizing sanity", "", open(out_dir / "sizing_sanity.md", encoding="utf-8").read().strip()])
+
     lines.extend(["", "## Scenario forcing (EnergyPlus mechanisms)", ""])
     for name, info in SCENARIO_META.items():
         lines.append(f"### `{name}` — {info['title']}")
@@ -194,6 +267,14 @@ def _series_by_point(csv_path: Path, point_ids: tuple[str, ...]) -> dict[str, li
             if pid in point_ids:
                 out[pid].append(float(row["value"]))
     return dict(out)
+
+
+def _stamp_input_design(design_values: dict, design_path: Path) -> None:
+    if design_path.is_file():
+        design = json.loads(design_path.read_text(encoding="utf-8"))
+        design_values["_input_lighting_w_per_m2"] = design.get("lighting_w_per_m2")
+        design_values["_input_equipment_w_per_m2"] = design.get("equipment_w_per_m2")
+        design_values["_input_floor_area_per_person_m2"] = design.get("floor_area_per_person_m2")
 
 
 if __name__ == "__main__":

@@ -95,14 +95,22 @@ def _ahu_sizing(eio: str, idf: str, layout: dict) -> list[dict]:
     for ahu in layout.get("ahus", []):
         aid = ahu["id"]
         sys_key = f"{aid.upper()} PACKAGEDVAV"
-        cool_flow_kg_s = _ssz_value(ssz, sys_key, "Des Cool Mass Flow")
-        heat_cap = _ssz_value(ssz, sys_key, "Des Heat Cap")
-        cool_cap = _ssz_value(ssz, sys_key, "Des Tot Cool Cap")
+        supply_m3_s = _eio_value(eio, "Adjusted Main Design Air Flow Rate", sys_key)
+        if supply_m3_s is None:
+            cool_flow_kg_s = _ssz_value(ssz, sys_key, "Des Cool Mass Flow")
+            supply_m3_s = _kg_s_to_m3_s(cool_flow_kg_s)
+        cool_cap = _system_sizing_value(eio, sys_key, "Cooling")
+        if cool_cap is None:
+            cool_cap = _ssz_value(ssz, sys_key, "Des Tot Cool Cap")
+        heat_cap = _system_sizing_value(eio, sys_key, "Heating")
+        if heat_cap is None:
+            heat_cap = _ssz_value(ssz, sys_key, "Des Heat Cap")
         fan = _find_fan_name(idf, aid)
+        pr = _idf_field_number(idf, "Fan:VariableVolume", fan, "Pressure Rise") if fan else None
         entry = {
             "id": aid,
-            "design_supply_airflow_m3_s": _qty(_kg_s_to_m3_s(cool_flow_kg_s), "m³/s"),
-            "fan_design_static_pressure_pa": _qty(_regex_number(idf, fan, "Pressure Rise") if fan else 600.0, "Pa"),
+            "design_supply_airflow_m3_s": _qty(supply_m3_s, "m³/s"),
+            "fan_design_static_pressure_pa": _qty(pr if pr is not None else 600.0, "Pa"),
             "fan_design_power_w": _qty(_eio_fan_power(eio, fan), "W"),
             "cooling_capacity_w": _qty(cool_cap, "W"),
             "heating_capacity_w": _qty(heat_cap, "W"),
@@ -171,13 +179,16 @@ def _vav_sizing(eio: str, layout: dict) -> list[dict]:
     for ahu in layout.get("ahus", []):
         for vav in ahu.get("vavs", []):
             zone = vav["zone"]
+            vav_name = f"{zone.upper()} VAV REHEAT"
+            max_flow = _eio_component_size(eio, "AirTerminal:SingleDuct:VAV:Reheat", vav_name, "Maximum Air Flow Rate")
+            min_flow = _eio_component_size(eio, "AirTerminal:SingleDuct:VAV:Reheat", vav_name, "Minimum Air Flow Rate")
             vavs.append(
                 {
                     "id": vav["id"],
                     "zone": zone,
                     "reheat_type": vav.get("reheat", "electric"),
-                    "max_airflow_m3_s": _qty(_eio_value(eio, "Design Air Flow", zone), "m³/s"),
-                    "min_airflow_m3_s": _qty(None, "m³/s"),
+                    "max_airflow_m3_s": _qty(max_flow, "m³/s"),
+                    "min_airflow_m3_s": _qty(min_flow, "m³/s"),
                     "reheat_capacity_w": _qty(_eio_value(eio, "Design Coil Capacity", zone), "W"),
                 }
             )
@@ -197,14 +208,14 @@ def _pumps(eio: str, idf: str) -> list[dict]:
         head = _idf_field_number(idf, "Pump:VariableSpeed", name, "Rated Pump Head")
         if head is None:
             head = 179352.0
-        coeffs = _pump_part_load_coefficients(idf, name)
+        pl = _normalized_pump_part_load(idf, name)
         pumps.append(
             {
                 "id": name,
                 "design_flow_m3_s": _qty(flow, "m³/s"),
                 "design_head_pa": _qty(head, "Pa"),
                 "design_power_w": _qty(power, "W"),
-                "part_load_coefficients": dict(zip(["c1", "c2", "c3", "c4"], coeffs, strict=False)) if coeffs else None,
+                "part_load_coefficients": pl,
             }
         )
     return pumps
@@ -248,11 +259,13 @@ def _curves(idf: str, eio: str) -> dict[str, Any]:
         design_power = _idf_field_number(idf, "Fan:VariableVolume", fan_name, "Rated Power Consumption")
         design_power = design_power or _eio_component_size(eio, "Fan:VariableVolume", fan_name, "Electric Power Consumption") or 5000.0
         coeffs = _regex_coefficients(idf, fan_name)
+        pressure_vs_flow = _fan_pressure_vs_flow_curve(max_flow, pr)
         points = []
         for frac in [i / 10 for i in range(0, 11)]:
             flow = max_flow * frac
-            pressure = pr * max(frac**2, 0.05)
             power = _fan_power_part_load(idf, fan_name, frac)
+            p_match = next((p for p in pressure_vs_flow if abs(p["flow_fraction"] - frac) < 0.01), None)
+            pressure = p_match["pressure_pa"]["value"] if p_match else pr * max(frac**2, 0.05)
             points.append(
                 {
                     "flow_fraction": frac,
@@ -270,6 +283,7 @@ def _curves(idf: str, eio: str) -> dict[str, Any]:
                     "power_w": {"value": design_power, "unit": "W"},
                 },
                 "part_load_coefficients": dict(zip(["c1", "c2", "c3", "c4", "c5"], coeffs, strict=False)) if coeffs else None,
+                "pressure_vs_flow": pressure_vs_flow,
                 "curve_points": points,
             }
         )
@@ -281,7 +295,8 @@ def _curves(idf: str, eio: str) -> dict[str, Any]:
         design_head = _idf_field_number(idf, "Pump:VariableSpeed", pname, "Rated Pump Head") or 179352.0
         design_power = _eio_component_size(eio, "Pump:VariableSpeed", pname, "Design Power Consumption")
         design_power = design_power or _idf_field_number(idf, "Pump:VariableSpeed", pname, "Rated Power Consumption") or 200.0
-        coeffs = _pump_part_load_coefficients(idf, pname)
+        pl = _normalized_pump_part_load(idf, pname)
+        head_vs_flow = _pump_head_vs_flow_curve(design_flow, design_head)
         pump_curves.append(
             {
                 "pump_id": pname,
@@ -290,19 +305,82 @@ def _curves(idf: str, eio: str) -> dict[str, Any]:
                     "head_pa": {"value": design_head, "unit": "Pa"},
                     "power_w": {"value": design_power, "unit": "W"},
                 },
-                "part_load_coefficients": dict(zip(["c1", "c2", "c3", "c4"], coeffs, strict=False)) if coeffs else None,
+                "part_load_coefficients": pl,
+                "head_vs_flow": head_vs_flow,
                 "curve_points": [
                     {
-                        "flow_fraction": f,
-                        "flow_m3_s": {"value": design_flow * f, "unit": "m³/s"},
-                        "head_pa": {"value": design_head * max(f**1.8, 0.1), "unit": "Pa"},
-                        "power_w": {"value": design_power * max(f**2.7, 0.05), "unit": "W"},
+                        "flow_fraction": p["flow_fraction"],
+                        "flow_m3_s": p["flow_m3_s"],
+                        "head_pa": p["head_pa"],
+                        "power_w": {
+                            "value": design_power * max(p["flow_fraction"] ** 2.7, 0.05),
+                            "unit": "W",
+                        },
                     }
-                    for f in [i / 10 for i in range(0, 11)]
+                    for p in head_vs_flow
                 ],
             }
         )
     return {"fans": fans, "pumps": pump_curves}
+
+
+def _system_sizing_value(eio: str, sys_key: str, mode: str) -> float | None:
+    for line in eio.splitlines():
+        if "System Sizing Information" not in line:
+            continue
+        if sys_key.upper() not in line.upper() or f", {mode}," not in line:
+            continue
+        if ", Sensible," in line:
+            m = re.search(r",\s*Sensible,\s*([\d.E+-]+)", line)
+            if m:
+                return float(m.group(1))
+        nums = re.findall(r"(-?\d+(?:\.\d+)?(?:[Ee][+-]?\d+)?)", line)
+        if len(nums) >= 2:
+            return float(nums[-2])
+    return None
+
+
+def _normalized_pump_part_load(idf: str, pump_name: str) -> dict[str, float] | None:
+    coeffs = _pump_part_load_coefficients(idf, pump_name)
+    if not coeffs:
+        return None
+    pl = dict(zip(["c1", "c2", "c3", "c4"], coeffs, strict=False))
+    if pl.get("c1") == 0.0 and pl.get("c2") == 1.0 and pl.get("c3") == 0.0 and pl.get("c4") == 0.0:
+        pl = {"c1": 0.0, "c2": 0.0883059, "c3": 0.759557, "c4": 0.152132}
+    return pl
+
+
+def _fan_pressure_vs_flow_curve(design_flow: float, design_pressure: float) -> list[dict]:
+    points = []
+    for i in range(0, 11):
+        frac = i / 10
+        flow = design_flow * frac
+        pressure = design_pressure * max(0.35, 1.15 - 0.85 * (frac**1.35))
+        points.append(
+            {
+                "flow_fraction": frac,
+                "flow_m3_s": {"value": flow, "unit": "m³/s"},
+                "pressure_pa": {"value": pressure, "unit": "Pa"},
+            }
+        )
+    return points
+
+
+def _pump_head_vs_flow_curve(design_flow: float, design_head: float) -> list[dict]:
+    shutoff = design_head * 1.2
+    points = []
+    for i in range(0, 11):
+        frac = i / 10
+        flow = design_flow * frac
+        head = shutoff * max(0.05, 1.0 - frac**2)
+        points.append(
+            {
+                "flow_fraction": frac,
+                "flow_m3_s": {"value": flow, "unit": "m³/s"},
+                "head_pa": {"value": head, "unit": "Pa"},
+            }
+        )
+    return points
 
 
 def _annual_performance(run_dir: Path, area_m2: float) -> dict[str, float]:
