@@ -162,7 +162,6 @@ def export_vav_max_flow_summary(
         ).fetchone()[0]
         for vav in layout["ahus"][0]["vavs"]:
             zone = vav["zone"]
-            inlet_key = f"{zone.upper()} ZONE EQUIP INLET"
             rows = conn.execute(
                 """
                 SELECT AVG(r.Value) FROM ReportData r
@@ -203,7 +202,7 @@ def export_vav_max_flow_summary(
                     "max_damper_position": float(damper[1] or 0) if damper else None,
                 }
             )
-        prefix = layout["ahus"][0]["id"].upper()
+
         def _avg(var: str, key_like: str, freq: str) -> float | None:
             row = conn.execute(
                 """
