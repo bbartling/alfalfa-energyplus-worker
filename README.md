@@ -114,6 +114,20 @@ Artifacts land in `models/generated/`:
 
 See `models/generic_office/schema.md` for layout and `design_values.json` key documentation.
 
+## NF sibling bridge (ACME co-simulation)
+
+A separate container under `nf_bridge/` connects a **Normal Framework** station’s existing `nfft-sim.*` local BACnet points to an EnergyPlus **co-simulation HTTP API** without creating or deleting NF points. Intended for a VM/desktop sibling host, not a 1 GB board.
+
+- Config: `nf_bridge/config/acme_office.yaml` (Open-FDD 5.0.22 role ids → `nfft-sim.<equip>.<point>`).
+- Overlay: `compose.nf-sibling.yaml` joins `${NF_EXTERNAL_NETWORK}`; does not change `compose.yaml` services.
+- Defaults: loop off, PATCH off until `NF_BRIDGE_CONFIRM_PATCH=1`; see [nf_bridge/README.md](nf_bridge/README.md).
+
+```bash
+export NF_EXTERNAL_NETWORK=nf_default
+docker compose -f compose.yaml -f compose.nf-sibling.yaml --profile nf-bridge config
+pytest tests/test_nf_bridge.py -q
+```
+
 ## Live co-simulation (EnergyPlus 26.1)
 
 **What is live:** `sim-device/eplus/cosim_server.py` (also `app.cosim_main:app`) runs **EnergyPlus 26.1** via **pyenergyplus**. Sessions load a **model bundle** from `models/cosim_bundles/<model_id>/` (`bundle.json`, `energyplus_object_map.json`, `role_map.json`). `acme_office_cz6a` is the first bundled building. A zone callback **blocks each weather timestep** until `POST /v1/sessions/{id}/step`. Timestep defaults to **60/hour (1 minute)**. Step responses use `source` (`energyplus_live`, `energyplus_report`, `synthetic`). See `docs/cosim-http-contract.md`.
@@ -130,7 +144,7 @@ curl -s http://127.0.0.1:8081/healthz | jq .
 
 ### HTTP sketch
 
-`POST /v1/sessions` with `{"model_id": "<bundle>"}` · `PUT /v1/sessions/{id}/actuators` · `POST /v1/sessions/{id}/step` · `GET /v1/sessions/{id}/outputs` · `DELETE /v1/sessions/{id}`
+`POST /v1/sessions` with `{"model_id": "<bundle>"}` · `PUT` or `POST /v1/sessions/{id}/actuators` · `POST /v1/sessions/{id}/step` · `GET /v1/sessions/{id}/outputs` · `DELETE /v1/sessions/{id}`
 
 Regenerate a bundle role map: `python3 tools/export_cosim_role_map.py acme_office_cz6a`
 

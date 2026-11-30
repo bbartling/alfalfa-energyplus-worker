@@ -1,0 +1,42 @@
+# Append per-VAV rows in automation from layout; example for one terminal.
+version: "1"
+open_fdd: "5.0.22"
+title: ACME VAV snippet (duplicate per vav-* id)
+equipment_ids:
+  - vav-f1-north-01
+points:
+  - role_id: zone-air-temp-sensor
+    direction: sensor
+    nf_point: nfft-sim.vav-f1-north-01.zone-air-temp
+    unit: "C"
+    equipment_id: vav-f1-north-01
+  - role_id: zone-heating-temp-sp
+    direction: actuator
+    nf_point: nfft-sim.vav-f1-north-01.zone-heating-sp
+    unit: "C"
+    equipment_id: vav-f1-north-01
+  - role_id: zone-cooling-temp-sp
+    direction: actuator
+    nf_point: nfft-sim.vav-f1-north-01.zone-cooling-sp
+    unit: "C"
+    equipment_id: vav-f1-north-01
+  - role_id: supply-airflow-sensor
+    direction: sensor
+    nf_point: nfft-sim.vav-f1-north-01.supply-airflow
+    unit: "m3/s"
+    equipment_id: vav-f1-north-01
+  - role_id: supply-airflow-sp
+    direction: actuator
+    nf_point: nfft-sim.vav-f1-north-01.supply-airflow-sp
+    unit: "m3/s"
+    equipment_id: vav-f1-north-01
+  - role_id: damper-position-sensor
+    direction: sensor
+    nf_point: nfft-sim.vav-f1-north-01.damper-position
+    unit: "%"
+    equipment_id: vav-f1-north-01
+  - role_id: reheat-power-sensor
+    direction: sensor
+    nf_point: nfft-sim.vav-f1-north-01.reheat-power
+    unit: "W"
+    equipment_id: vav-f1-north-01

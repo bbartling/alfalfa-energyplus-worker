@@ -28,6 +28,8 @@ jobs:
         run: TWIN_ENV=demo TWIN_BOOTSTRAP_KEY=local-demo-key TWIN_DASHBOARD_OPEN=1 POSTGRES_PASSWORD=twin DATABASE_URL=postgresql+psycopg://twin:twin@db:5432/twin docker compose --profile demo up --build --abort-on-container-exit --exit-code-from poster
       - name: Alfalfa compose renders an in-network S3 endpoint
         run: bash scripts/launch.sh config
+      - name: NF sibling compose overlay renders
+        run: NF_EXTERNAL_NETWORK=ci_dummy docker compose -f compose.yaml -f compose.nf-sibling.yaml --profile nf-bridge config
 
   energyplus-smoke:
     runs-on: ubuntu-latest
