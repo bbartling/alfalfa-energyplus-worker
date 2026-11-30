@@ -6,6 +6,7 @@ import re
 import subprocess
 from pathlib import Path
 
+from app.cosim.idf_version import read_idf_version, transition_idf_to_version
 from app.cosim.schemas import IoPoint
 
 
@@ -16,6 +17,7 @@ def prepare_cosim_idf(
     *,
     epw: Path,
     energyplus_exe: Path,
+    eplus_root: Path,
     begin_month: int,
     begin_day: int,
     role_map: list[IoPoint],
@@ -33,8 +35,22 @@ def prepare_cosim_idf(
     out_dir.mkdir(parents=True, exist_ok=True)
     template_idf = out_dir / "cosim_template.idf"
     build_idf(layout_path, design_path, template_idf)
+    version_dir = out_dir / "version_transition"
+    upgraded_template, version_log = transition_idf_to_version(
+        template_idf,
+        version_dir,
+        target_version=energyplus_version,
+        energyplus_exe=energyplus_exe,
+        eplus_root=eplus_root,
+    )
+    if upgraded_template != template_idf:
+        template_idf = upgraded_template
     text = template_idf.read_text(encoding="utf-8")
-    text = _patch_version(text, energyplus_version)
+    if read_idf_version(template_idf) != energyplus_version:
+        raise RuntimeError(
+            f"IDF version after transition is {read_idf_version(template_idf)!r}, expected {energyplus_version!r}; "
+            f"log={version_log}"
+        )
     text = _patch_timestep(text, timesteps_per_hour)
     text = _patch_run_period(text, begin_month, begin_day)
     text = _append_output_requests(text)
@@ -53,24 +69,19 @@ def prepare_cosim_idf(
     if not expanded.is_file():
         raise RuntimeError(f"ExpandObjects failed; see {expand_dir / 'eplusout.err'}")
     exp_text = expanded.read_text(encoding="utf-8")
-    exp_text = _patch_version(exp_text, energyplus_version)
+    if read_idf_version(expanded) != energyplus_version:
+        raise RuntimeError(
+            f"Expanded IDF version {read_idf_version(expanded)!r} != bundle {energyplus_version!r} (no relabel)"
+        )
     exp_text = _patch_timestep(exp_text, timesteps_per_hour)
     exp_text = _patch_run_period(exp_text, begin_month, begin_day)
     exp_text = _wire_vav_min_fraction_schedules(exp_text, role_map)
+    ahu_ids = {p.equipment_id for p in role_map if p.equipment_id and p.equipment_id.startswith("rtu")}
+    for ahu_id in sorted(ahu_ids):
+        exp_text = _wire_coil_availability_schedules(exp_text, f"{ahu_id} PackagedVAV")
     final = out_dir / "cosim_expanded.idf"
     final.write_text(exp_text, encoding="utf-8")
     return final, epw
-
-
-def _patch_version(text: str, version: str) -> str:
-    if re.search(r"(?im)^\s*Version\s*,", text):
-        return re.sub(
-            r"(?im)^(Version,\s*\n\s*)[0-9.]+",
-            rf"\g<1>{version}",
-            text,
-            count=1,
-        )
-    return f"Version,\n  {version};\n\n" + text
 
 
 def _patch_timestep(text: str, steps_per_hour: int) -> str:
@@ -165,3 +176,35 @@ def _retarget_vav_min_flow_terminal(text: str, terminal_name: str, schedule_name
     if not replaced:
         raise RuntimeError(f"Could not wire min-flow schedule for VAV terminal {terminal_name}")
     return text[:idx] + "".join(out) + text[idx + consumed :]
+
+
+def _wire_coil_availability_schedules(text: str, airloop_name: str) -> str:
+    """Dedicated cooling/heating availability schedules (default on) for coils-off recirc tests."""
+    dx_sched = "cosim_dx_cooling_avail"
+    htg_sched = "cosim_fuel_heating_avail"
+    extra = (
+        f"\n\n! Co-sim coil availability — {airloop_name}\n"
+        f"Schedule:Constant,\n  {dx_sched},\n  Fraction,\n  1;\n"
+        f"Schedule:Constant,\n  {htg_sched},\n  Fraction,\n  1;\n"
+    )
+    if dx_sched not in text:
+        text = text.rstrip() + extra
+    text = _set_coil_availability_schedule(
+        text, "Coil:Cooling:DX:SingleSpeed", airloop_name, dx_sched
+    )
+    text = _set_coil_availability_schedule(text, "Coil:Heating:Fuel", airloop_name, htg_sched)
+    return text
+
+
+def _set_coil_availability_schedule(
+    text: str, object_type: str, name_contains: str, schedule_name: str
+) -> str:
+    pattern = rf"(?is)({re.escape(object_type)},\s*\n\s*([^,;\n]+),[\s\S]*?)(\s*[^,;\n]+),\s*!-\s*Availability Schedule Name"
+    for match in list(re.finditer(pattern, text)):
+        coil_name = match.group(2).strip()
+        if name_contains not in coil_name:
+            continue
+        replacement = match.group(1) + f"\n  {schedule_name},                              !- Availability Schedule Name"
+        text = text[: match.start()] + replacement + text[match.end() :]
+        break
+    return text

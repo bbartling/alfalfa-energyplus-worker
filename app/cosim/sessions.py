@@ -10,11 +10,19 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app.cosim.binding_resolve import patch_catalog_from_expanded_idf
 from app.cosim.bundle import ModelBundle, load_bundle
+from app.cosim.eplus_exec import resolve_energyplus_executable
 from app.cosim.engine import CosimEngine, LiveStepPacket
 from app.cosim.idf_patch import prepare_cosim_idf
 from app.cosim.role_map import load_role_map
-from app.cosim.schemas import OutputPoint, SessionInfo, StepResult, point_values_to_outputs
+from app.cosim.schemas import (
+    DEFAULT_CAPABILITIES,
+    OutputPoint,
+    SessionInfo,
+    StepResult,
+    point_values_to_outputs,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
@@ -22,6 +30,9 @@ if str(REPO_ROOT) not in sys.path:
 from models.generic_office.weather import ensure_madison_tmy3  # noqa: E402
 
 DEFAULT_EPLUS_ROOT = Path(os.getenv("ENERGYPLUS_ROOT", os.path.expanduser("~/EnergyPlus-26-1-0")))
+
+# Documented fast-forward from weather period start (bundle default 7/21 00:01) to 13:00.
+TYPICAL_WARMUP_STEPS_TO_START_AT = 15840
 
 
 @dataclass
@@ -37,7 +48,7 @@ class CosimSession:
     last_outputs: list[OutputPoint] = field(default_factory=list)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
-    def step(self, actuators: dict[str, float] | None = None, *, timeout_s: float = 900) -> StepResult:
+    def step(self, actuators: dict[str, float | None] | None = None, *, timeout_s: float = 900) -> StepResult:
         packet = self.engine.step(actuators, timeout_s=timeout_s)
         result = _packet_to_result(self.session_id, packet, self.bundle.timestep_minutes)
         self.last_outputs = result.outputs
@@ -71,22 +82,34 @@ class SessionManager:
         work_dir = self.data_root / session_id
         weather_dir = work_dir / "weather"
         epw = _resolve_weather(bundle, weather_dir)
-        eplus_exe = self.eplus_root / "energyplus"
-        if not eplus_exe.is_file():
-            raise RuntimeError(f"EnergyPlus not found at {eplus_exe}")
+        eplus_exe = resolve_energyplus_executable(self.eplus_root)
         idf, _epw = prepare_cosim_idf(
             bundle.layout_path,
             bundle.design_path,
             work_dir,
             epw=epw,
             energyplus_exe=eplus_exe,
+            eplus_root=self.eplus_root,
             begin_month=begin_month,
             begin_day=begin_day,
             role_map=catalog,
             timesteps_per_hour=bundle.timesteps_per_hour,
             energyplus_version=bundle.energyplus_version,
         )
+        expanded_text = idf.read_text(encoding="utf-8")
+        ahu_ids = [a["id"] for a in layout.get("ahus", [])]
+        catalog = patch_catalog_from_expanded_idf(expanded_text, catalog, ahu_ids=ahu_ids)
         version = _energyplus_version(eplus_exe)
+        capabilities = dict(DEFAULT_CAPABILITIES)
+        capabilities.update(
+            {
+                "model_id": model_id,
+                "energyplus_version": bundle.energyplus_version,
+                "timestep_minutes": bundle.timestep_minutes,
+                "warmup_typical_steps": TYPICAL_WARMUP_STEPS_TO_START_AT,
+                "session_create_may_exceed_seconds": 120,
+            }
+        )
         info = SessionInfo(
             session_id=session_id,
             model_id=model_id,
@@ -94,8 +117,19 @@ class SessionManager:
             energyplus_version=version,
             idf_path=str(idf),
             timestep_minutes=bundle.timestep_minutes,
+            capabilities=capabilities,
+            warmup_typical_steps=TYPICAL_WARMUP_STEPS_TO_START_AT,
         )
-        engine = CosimEngine(energyplus_root=self.eplus_root, catalog=catalog)
+        required_roles = {
+            "rtu-1.oa_damper_command",
+            "rtu-1.cooling_availability_command",
+            "rtu-1.heating_availability_command",
+        }
+        engine = CosimEngine(
+            energyplus_root=self.eplus_root,
+            catalog=catalog,
+            required_binding_roles=required_roles,
+        )
         out_dir = work_dir / "live-run"
         thread = engine.start_in_background(idf, epw, out_dir)
         session = CosimSession(
@@ -122,6 +156,11 @@ class SessionManager:
 
     def delete(self, session_id: str) -> None:
         session = self.get(session_id)
+        session.engine.reset_owned_actuators()
+        try:
+            session.step(timeout_s=120)
+        except Exception:  # noqa: BLE001
+            pass
         session.stop()
         with self._lock:
             self._sessions.pop(session_id, None)
@@ -145,18 +184,30 @@ def _energyplus_version(exe: Path) -> str:
 
 
 def _packet_to_result(session_id: str, packet: LiveStepPacket, timestep_minutes: int) -> StepResult:
+    month, day = packet.sim_time.get("month"), packet.sim_time.get("day")
+    hour, minute = packet.sim_time.get("hour"), packet.sim_time.get("minute")
+    sim_time: str | None = None
+    if month is not None and day is not None:
+        sim_time = f"{month:02d}-{day:02d}T{hour or 0:02d}:{minute or 0:02d}"
     return StepResult(
         session_id=session_id,
         step_index=packet.step_index,
         sim_year=packet.sim_time.get("year"),
-        sim_month=packet.sim_time.get("month"),
-        sim_day=packet.sim_time.get("day"),
-        sim_hour=packet.sim_time.get("hour"),
-        sim_minute=packet.sim_time.get("minute"),
+        sim_month=month,
+        sim_day=day,
+        sim_hour=hour,
+        sim_minute=minute,
         warmup=packet.warmup,
         outputs=point_values_to_outputs(packet.outputs),
+        command_id=packet.command_id,
+        request_command_id=packet.request_command_id,
+        commands_applied=packet.commands_applied,
+        applied_at_step_index=packet.applied_at_step_index,
+        completed_at_step_index=packet.completed_at_step_index,
+        actuator_resets_acknowledged=packet.actuator_resets_acknowledged,
+        simulation_time=sim_time,
         meta={
-            "idf_prep": "one_time_energyplus_expand",
+            "idf_prep": "expand_objects_plus_official_version_when_available",
             "timestep_minutes": timestep_minutes,
             "mode": "live_pyenergyplus",
             "clock_held": not packet.warmup or packet.step_index >= 0,

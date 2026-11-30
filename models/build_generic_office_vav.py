@@ -224,7 +224,7 @@ def build_idf(
 ) -> Path:
     layout = load_layout(layout_path)
     design = _merge_design(load_design(design_path), design_overrides)
-    doc = IdfDocument(version="24.2")
+    doc = IdfDocument(version="26.1")
     add_simulation_header(doc, layout, design)
     add_schedules(doc, layout, design)
     add_geometry(doc, layout, design)
