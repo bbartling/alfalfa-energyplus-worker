@@ -9,7 +9,10 @@ ignore = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q -m 'not energyplus'"
+addopts = "-q -m 'not energyplus and not cosim_live'"
 pythonpath = ["."]
-markers = ["energyplus: short EnergyPlus runs in nrel/openstudio:3.9.0"]
+markers = [
+    "energyplus: short EnergyPlus runs in nrel/openstudio:3.9.0",
+    "cosim_live: pyenergyplus live stepping (EnergyPlus 26.1, ACME office)",
+]
 filterwarnings = ["ignore:The anyio.abc.BlockingPortal alias is deprecated:DeprecationWarning"]

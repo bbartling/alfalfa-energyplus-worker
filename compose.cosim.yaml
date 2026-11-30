@@ -1,0 +1,26 @@
+# Live co-sim service beside another stack (sibling on a shared Docker network).
+# Local office / VM use only — not for edge devices.
+name: acme-cosim
+services:
+  cosim:
+    build:
+      context: .
+      dockerfile: Dockerfile.cosim
+    environment:
+      COSIM_DATA: /var/lib/cosim/sessions
+      ENERGYPLUS_ROOT: /opt/EnergyPlus-26-1-0
+    ports:
+      - "${COSIM_HTTP_PORT:-8081}:8081"
+    networks:
+      - default
+      - sibling
+    volumes:
+      - cosim-sessions:/var/lib/cosim/sessions
+
+networks:
+  sibling:
+    external: true
+    name: ${EXTERNAL_DOCKER_NETWORK:?set EXTERNAL_DOCKER_NETWORK to your app stack network}
+
+volumes:
+  cosim-sessions:

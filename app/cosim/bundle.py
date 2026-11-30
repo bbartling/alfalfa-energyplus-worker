@@ -1,0 +1,68 @@
+"""Load co-simulation model bundles (IDF sources, weather, timestep, role map)."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+BUNDLES_ROOT = REPO_ROOT / "models" / "cosim_bundles"
+
+
+@dataclass(frozen=True)
+class ModelBundle:
+    model_id: str
+    layout_path: Path
+    design_path: Path
+    role_map_path: Path
+    object_map_path: Path | None
+    timesteps_per_hour: int
+    energyplus_version: str
+    weather: dict
+    begin_month: int
+    begin_day: int
+    bundle_dir: Path
+
+    @property
+    def timestep_minutes(self) -> int:
+        return max(1, 60 // self.timesteps_per_hour)
+
+
+def bundle_dir_for(model_id: str) -> Path:
+    return BUNDLES_ROOT / model_id
+
+
+def load_bundle(model_id: str) -> ModelBundle:
+    bundle_dir = bundle_dir_for(model_id)
+    manifest = bundle_dir / "bundle.json"
+    if not manifest.is_file():
+        raise FileNotFoundError(f"No co-sim bundle at {manifest}")
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    role_map_name = data.get("role_map", "role_map.json")
+    obj_name = data.get("energyplus_object_map")
+    object_map_path = (bundle_dir / obj_name).resolve() if obj_name else None
+    run_period = data.get("run_period", {})
+    return ModelBundle(
+        model_id=data.get("model_id", model_id),
+        layout_path=(bundle_dir / data["layout"]).resolve(),
+        design_path=(bundle_dir / data["design"]).resolve(),
+        role_map_path=(bundle_dir / role_map_name).resolve(),
+        object_map_path=object_map_path,
+        timesteps_per_hour=int(data.get("timesteps_per_hour", 60)),
+        energyplus_version=str(data.get("energyplus_version", "26.1")),
+        weather=dict(data.get("weather", {})),
+        begin_month=int(run_period.get("begin_month", 7)),
+        begin_day=int(run_period.get("begin_day", 21)),
+        bundle_dir=bundle_dir,
+    )
+
+
+def list_bundle_ids() -> list[str]:
+    if not BUNDLES_ROOT.is_dir():
+        return []
+    return sorted(
+        p.name
+        for p in BUNDLES_ROOT.iterdir()
+        if p.is_dir() and (p / "bundle.json").is_file()
+    )

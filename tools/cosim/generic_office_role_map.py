@@ -1,0 +1,253 @@
+"""Build-time role map for generic_office layout → EnergyPlus bindings (not imported at runtime)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from app.cosim.schemas import IoPoint, ValueProvenance
+
+OFDD = {
+    "oat": "outside_air_temperature",
+    "mat": "mixed_air_temperature",
+    "rat": "return_air_temperature",
+    "dat": "discharge_air_temperature",
+    "zone_air_temperature": "zone_air_temperature",
+    "oa_damper_command": "outdoor_air_intake_damper_position_command",
+    "oa_damper_sensor": "outdoor_air_intake_damper_position",
+    "supply_fan_command": "supply_fan_command",
+    "supply_fan_status": "supply_fan_operating_status",
+    "supply_fan_power": "supply_fan_electric_power",
+    "supply_fan_speed_command": "supply_fan_speed_command",
+    "supply_air_volume_flow_rate": "discharge_air_volume_flow_rate",
+    "duct_static_pressure": "discharge_air_static_pressure",
+    "damper_position": "damper_position",
+    "return_hw_temp": "return_hot_water_temperature",
+    "hw_supply_temp": "hot_water_loop_supply_temperature",
+    "pump_power": "pump_electric_power",
+    "pump_status": "pump_operating_status",
+}
+
+
+def load_object_map(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def build_role_map_points(layout: dict, object_map: dict) -> list[IoPoint]:
+    """Expand layout + committed object-name map into role map points (all VAVs)."""
+    points: list[IoPoint] = []
+    ahu_naming = object_map.get("ahu", {})
+    vav_naming = object_map.get("vav", {})
+    plant = object_map.get("plant", {})
+    system_suffix = ahu_naming.get("system_name_suffix", " PackagedVAV")
+    fan_suffix = ahu_naming.get("supply_fan_suffix", " Supply Fan")
+    oa_controller_suffix = ahu_naming.get("oa_controller_suffix", " OA Controller")
+    term_suffix = vav_naming.get("terminal_name_suffix", " VAV Reheat")
+    supply_inlet_suffix = vav_naming.get("supply_inlet_suffix", " Supply Inlet")
+    sched_prefix = vav_naming.get("min_flow_schedule_prefix", "cosim_minfrac_")
+
+    for ahu in layout.get("ahus", []):
+        ahu_id = ahu["id"]
+        sys = f"{ahu_id}{system_suffix}"
+        points.extend(
+            [
+                IoPoint(
+                    role_id=f"{ahu_id}.oat",
+                    openfdd_role=OFDD["oat"],
+                    equipment_id=ahu_id,
+                    unit="°C",
+                    energyplus_variable="Site Outdoor Air Drybulb Temperature",
+                    energyplus_key="ENVIRONMENT",
+                ),
+                IoPoint(
+                    role_id=f"{ahu_id}.mat",
+                    openfdd_role=OFDD["mat"],
+                    equipment_id=ahu_id,
+                    unit="°C",
+                    energyplus_variable="System Node Temperature",
+                    energyplus_key=f"{sys} Mixed Air Outlet",
+                ),
+                IoPoint(
+                    role_id=f"{ahu_id}.rat",
+                    openfdd_role=OFDD["rat"],
+                    equipment_id=ahu_id,
+                    unit="°C",
+                    energyplus_variable="System Node Temperature",
+                    energyplus_key=f"{sys} Return Air Outlet",
+                ),
+                IoPoint(
+                    role_id=f"{ahu_id}.dat",
+                    openfdd_role=OFDD["dat"],
+                    equipment_id=ahu_id,
+                    unit="°C",
+                    energyplus_variable="System Node Temperature",
+                    energyplus_key=f"{sys} Supply Fan Outlet",
+                ),
+                IoPoint(
+                    role_id=f"{ahu_id}.supply_airflow",
+                    openfdd_role=OFDD["supply_air_volume_flow_rate"],
+                    equipment_id=ahu_id,
+                    unit="m³/s",
+                    energyplus_variable="System Node Mass Flow Rate",
+                    energyplus_key=f"{sys} Supply Fan Outlet",
+                    notes="Converted from mass flow (kg/s) using air density.",
+                ),
+                IoPoint(
+                    role_id=f"{ahu_id}.oa_damper_command",
+                    openfdd_role=OFDD["oa_damper_command"],
+                    equipment_id=ahu_id,
+                    writable=True,
+                    unit="kg/s",
+                    binding_kind="actuator",
+                    actuator_component="Outdoor Air Controller",
+                    actuator_control="Air Mass Flow Rate",
+                    actuator_key=f"{sys}{oa_controller_suffix}",
+                ),
+                IoPoint(
+                    role_id=f"{ahu_id}.supply_fan_command",
+                    openfdd_role=OFDD["supply_fan_command"],
+                    equipment_id=ahu_id,
+                    writable=True,
+                    unit="kg/s",
+                    binding_kind="actuator",
+                    actuator_component="Fan",
+                    actuator_control="Fan Air Mass Flow Rate",
+                    actuator_key=f"{sys}{fan_suffix}",
+                ),
+                IoPoint(
+                    role_id=f"{ahu_id}.fan_speed",
+                    openfdd_role=OFDD["supply_fan_speed_command"],
+                    equipment_id=ahu_id,
+                    unit="fraction",
+                    energyplus_variable="Fan Part Load Ratio",
+                    energyplus_key=f"{sys}{fan_suffix}",
+                ),
+                IoPoint(
+                    role_id=f"{ahu_id}.fan_power",
+                    openfdd_role=OFDD["supply_fan_power"],
+                    equipment_id=ahu_id,
+                    unit="W",
+                    energyplus_variable="Fan Electric Power",
+                    energyplus_key=f"{sys}{fan_suffix}",
+                ),
+                IoPoint(
+                    role_id=f"{ahu_id}.fan_status",
+                    openfdd_role=OFDD["supply_fan_status"],
+                    equipment_id=ahu_id,
+                    unit="boolean",
+                    binding_kind="synthetic",
+                    default_provenance=ValueProvenance.synthetic,
+                    notes="Derived: 1 if Fan Electric Power > 50 W else 0.",
+                ),
+                IoPoint(
+                    role_id=f"{ahu_id}.duct_static",
+                    openfdd_role=OFDD["duct_static_pressure"],
+                    equipment_id=ahu_id,
+                    unit="Pa",
+                    binding_kind="synthetic",
+                    default_provenance=ValueProvenance.synthetic,
+                    notes="Derived from fan PLR; not a live pressure sensor.",
+                ),
+                IoPoint(
+                    role_id=f"{ahu_id}.oa_damper_position",
+                    openfdd_role=OFDD["oa_damper_sensor"],
+                    equipment_id=ahu_id,
+                    unit="fraction",
+                    energyplus_variable="Air System Outdoor Air Flow Fraction",
+                    energyplus_key=sys,
+                    default_provenance=ValueProvenance.energyplus_report,
+                ),
+            ]
+        )
+        if plant and any(v.get("reheat") == "hot_water" for v in ahu.get("vavs", [])):
+            points.extend(
+                [
+                    IoPoint(
+                        role_id="plant.hw_supply_temp",
+                        openfdd_role=OFDD["hw_supply_temp"],
+                        equipment_id=plant.get("hw_loop_equipment_id", "HW Loop"),
+                        unit="°C",
+                        energyplus_variable="System Node Temperature",
+                        energyplus_key=plant["hw_supply_node"],
+                    ),
+                    IoPoint(
+                        role_id="plant.hw_return_temp",
+                        openfdd_role=OFDD["return_hw_temp"],
+                        equipment_id=plant.get("hw_loop_equipment_id", "HW Loop"),
+                        unit="°C",
+                        energyplus_variable="System Node Temperature",
+                        energyplus_key=plant["hw_return_node"],
+                    ),
+                    IoPoint(
+                        role_id="plant.pump_power",
+                        openfdd_role=OFDD["pump_power"],
+                        equipment_id=plant.get("hw_loop_equipment_id", "HW Loop"),
+                        unit="W",
+                        energyplus_variable="Pump Electric Power",
+                        energyplus_key=plant["hw_pump_key"],
+                    ),
+                    IoPoint(
+                        role_id="plant.pump_status",
+                        openfdd_role=OFDD["pump_status"],
+                        equipment_id=plant.get("hw_loop_equipment_id", "HW Loop"),
+                        unit="boolean",
+                        binding_kind="synthetic",
+                        default_provenance=ValueProvenance.synthetic,
+                        notes="Synthetic placeholder (not a live actuator test).",
+                    ),
+                ]
+            )
+        for vav in ahu.get("vavs", []):
+            zone = vav["zone"]
+            term = f"{zone}{term_suffix}"
+            sched = f"{sched_prefix}{vav['id'].replace('-', '_')}"
+            points.extend(
+                [
+                    IoPoint(
+                        role_id=f"{vav['id']}.zone_temp",
+                        openfdd_role=OFDD["zone_air_temperature"],
+                        equipment_id=vav["id"],
+                        unit="°C",
+                        energyplus_variable="Zone Mean Air Temperature",
+                        energyplus_key=zone,
+                    ),
+                    IoPoint(
+                        role_id=f"{vav['id']}.airflow",
+                        openfdd_role=OFDD["supply_air_volume_flow_rate"],
+                        equipment_id=vav["id"],
+                        unit="m³/s",
+                        energyplus_variable="System Node Mass Flow Rate",
+                        energyplus_key=f"{zone}{supply_inlet_suffix}",
+                    ),
+                    IoPoint(
+                        role_id=f"{vav['id']}.min_flow_fraction",
+                        openfdd_role="minimum_supply_air_flow_fraction",
+                        equipment_id=vav["id"],
+                        writable=True,
+                        unit="fraction",
+                        binding_kind="actuator",
+                        actuator_component="Schedule:Constant",
+                        actuator_control="Schedule Value",
+                        actuator_key=sched,
+                        idf_terminal_name=term,
+                        notes="Min air-flow fraction schedule (0–1); not volumetric max-flow SP.",
+                    ),
+                    IoPoint(
+                        role_id=f"{vav['id']}.damper_position",
+                        openfdd_role=OFDD["damper_position"],
+                        equipment_id=vav["id"],
+                        unit="fraction",
+                        energyplus_variable="Air Terminal Damper Position",
+                        energyplus_key=term,
+                    ),
+                ]
+            )
+    return points
+
+
+def build_idf_prep_entries(role_map: list[IoPoint]) -> list[dict]:
+    return [
+        {"terminal_name": p.idf_terminal_name, "schedule_name": p.actuator_key}
+        for p in role_map
+        if p.idf_terminal_name and p.actuator_key and p.role_id.endswith(".min_flow_fraction")
+    ]
