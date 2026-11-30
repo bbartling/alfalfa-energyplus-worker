@@ -86,6 +86,19 @@ class CosimEngine:
     _last_resets: list[str] = field(default_factory=list)
     _binding_errors: list[str] = field(default_factory=list)
     _step_command_latched: bool = False
+    _step_packet_emitted: bool = False
+    _cosim_moment: tuple[int, ...] = field(default_factory=tuple)
+
+    def _sim_moment(self, state) -> tuple[int, ...]:  # noqa: ANN001
+        api = self._api
+        warmup = int(bool(api.exchange.warmup_flag(state)))
+        return (
+            warmup,
+            int(api.exchange.month(state)),
+            int(api.exchange.day_of_month(state)),
+            int(api.exchange.hour(state)),
+            int(api.exchange.minutes(state)),
+        )
 
     def _ensure_api(self) -> None:
         if self._api is not None:
@@ -135,6 +148,11 @@ class CosimEngine:
             return
         if not self._handles_ready.is_set():
             return
+        moment = self._sim_moment(state)
+        if moment != self._cosim_moment:
+            self._cosim_moment = moment
+            self._step_command_latched = False
+            self._step_packet_emitted = False
         if not self._step_command_latched:
             try:
                 cmd = self._cmd_q.get(timeout=3600)
@@ -178,6 +196,9 @@ class CosimEngine:
                 return
             self._handles_ready.set()
 
+        if self._step_packet_emitted:
+            return
+
         outputs = self._read_outputs(state)
         warmup = bool(api.exchange.warmup_flag(state))
         month = int(api.exchange.month(state))
@@ -198,7 +219,7 @@ class CosimEngine:
             unresolved_bindings=list(self._binding_errors),
         )
         self._out_q.put(packet)
-        self._step_command_latched = False
+        self._step_packet_emitted = True
         self._step_index += 1
 
     def _init_handles(self, state) -> None:  # noqa: ANN001
