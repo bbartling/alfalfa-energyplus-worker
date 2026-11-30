@@ -348,9 +348,13 @@ def _wire_coil_availability_schedules(text: str, airloop_name: str) -> str:
 def _retarget_fan_avail_schedules(
     text: str, ahu_token: str, schedule_name: str, object_types: tuple[str, ...]
 ) -> str:
-    """Catch coils still wired to FanAvailSched after ExpandObjects."""
+    """Catch coils still wired to FanAvailSched after ExpandObjects.
+
+    The match stays inside one object (``[^;]``): a coil already on the co-sim schedule must not let the
+    pattern run on into the next object, which retargeted the supply fan and stopped it with the coils.
+    """
     for object_type in object_types:
-        pattern = rf"(?is)({re.escape(object_type)},\s*\n\s*([^,;\n]+),[\s\S]*?)(\s*FanAvailSched)\s*,\s*!-\s*Availability Schedule Name"
+        pattern = rf"(?is)({re.escape(object_type)},\s*\n\s*([^,;\n]+),[^;]*?)(\s*FanAvailSched)\s*,\s*!-\s*Availability Schedule Name"
         offset = 0
         for match in list(re.finditer(pattern, text)):
             coil_name = match.group(2).strip()
@@ -371,7 +375,7 @@ def _ahu_token(airloop_name: str) -> str:
 def _set_all_coil_availability_schedules(
     text: str, object_type: str, name_contains: str, schedule_name: str
 ) -> str:
-    pattern = rf"(?is)({re.escape(object_type)},\s*\n\s*([^,;\n]+),[\s\S]*?)(\s*[^,;\n]+),\s*!-\s*Availability Schedule Name"
+    pattern = rf"(?is)({re.escape(object_type)},\s*\n\s*([^,;\n]+),[^;]*?)(\s*[^,;\n]+),\s*!-\s*Availability Schedule Name"
     offset = 0
     for match in list(re.finditer(pattern, text)):
         coil_name = match.group(2).strip()

@@ -86,3 +86,41 @@ def test_plant_setpoint_managers_retargeted_in_example_idf_layout(tmp_path):
     assert "Tower-Loop-Temp-Schedule" not in head
     assert head.count("cosim_chw_supply_sp,") == 2
     assert "cosim_cw_supply_sp,!- Schedule Name" in head
+
+
+def test_coils_off_schedules_never_reach_the_supply_fan():
+    """Regression: the lazy match used to run past a coil already on the co-sim schedule into the next object, so
+    Fan:VariableVolume got cosim_dx_cooling_avail and the supply fan stopped whenever the coils were turned off."""
+    text = (
+        "CoilSystem:Cooling:DX,\n"
+        "  rtu-1 PackagedVAV System,                                !- Name\n"
+        "  FanAvailSched,                                           !- Availability Schedule Name\n"
+        "  Coil:Cooling:DX:TwoSpeed,                                !- Cooling Coil Object Type\n"
+        "  rtu-1 PackagedVAV Cooling Coil;                          !- Cooling Coil Name\n"
+        "\n"
+        "Coil:Cooling:DX:TwoSpeed,\n"
+        "  rtu-1 PackagedVAV Cooling Coil,                          !- Name\n"
+        "  FanAvailSched,                                           !- Availability Schedule Name\n"
+        "  autosize;                                                !- Rated High Speed Total Cooling Capacity\n"
+        "\n"
+        "Coil:Heating:Fuel,\n"
+        "  rtu-1 PackagedVAV Heating Coil,                          !- Name\n"
+        "  FanAvailSched,                                           !- Availability Schedule Name\n"
+        "  NaturalGas;                                              !- Fuel Type\n"
+        "\n"
+        "Fan:VariableVolume,\n"
+        "  rtu-1 PackagedVAV Supply Fan,                            !- Name\n"
+        "  FanAvailSched,                                           !- Availability Schedule Name\n"
+        "  0.7;                                                     !- Fan Efficiency\n"
+    )
+    out = _wire_coil_availability_schedules(text, "rtu-1 PackagedVAV")
+    fan = out[out.index("Fan:VariableVolume,") :]
+    assert "FanAvailSched" in fan.split(";")[0]
+    assert "cosim_" not in fan.split(";")[0]
+    coil = out[out.index("Coil:Cooling:DX:TwoSpeed,\n") :].split(";")[0]
+    assert "cosim_dx_cooling_avail" in coil
+    heat = out[out.index("Coil:Heating:Fuel,") :].split(";")[0]
+    assert "cosim_fuel_heating_avail" in heat
+    # Idempotent: a second pass (sessions re-prepare IDFs) still leaves the fan alone.
+    again = _wire_coil_availability_schedules(out, "rtu-1 PackagedVAV")
+    assert "cosim_" not in again[again.index("Fan:VariableVolume,") :].split(";")[0]
