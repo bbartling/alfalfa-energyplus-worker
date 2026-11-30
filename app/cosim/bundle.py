@@ -24,6 +24,8 @@ class ModelBundle:
     weather: dict
     begin_month: int
     begin_day: int
+    operational_start_hour: int
+    operational_start_minute: int
     bundle_dir: Path
     required_binding_roles: tuple[str, ...]
     capabilities_overlay: dict
@@ -65,6 +67,8 @@ def load_bundle(model_id: str) -> ModelBundle:
         weather=dict(data.get("weather", {})),
         begin_month=int(run_period.get("begin_month", 7)),
         begin_day=int(run_period.get("begin_day", 21)),
+        operational_start_hour=int(run_period.get("operational_start_hour", 12)),
+        operational_start_minute=int(run_period.get("operational_start_minute", 0)),
         bundle_dir=bundle_dir,
         required_binding_roles=required,
         capabilities_overlay=dict(data.get("capabilities_overlay") or {}),

@@ -33,12 +33,25 @@ def _pump_names(idf_text: str) -> list[str]:
     ]
 
 
+def _warmest_setpoint_manager_name(idf_text: str, airloop_name: str) -> str | None:
+    pattern = (
+        r"SetpointManager:Warmest,\s*\n\s*([^,;\n]+),[\s\S]*?"
+        r"([^,;\n]+),\s*!-\s*HVAC Air Loop Name"
+    )
+    for match in re.finditer(pattern, idf_text, flags=re.IGNORECASE):
+        mgr_name = match.group(1).strip()
+        loop_name = match.group(2).strip()
+        if loop_name == airloop_name or airloop_name in loop_name:
+            return mgr_name
+    return None
+
+
 def _coil_schedule_names(idf_text: str, ahu_system_prefix: str) -> dict[str, str | None]:
     """Discover DX / fuel coil names for availability schedule wiring."""
     cooling = None
     heating = None
     for m in re.finditer(
-        r"Coil:Cooling:DX:[^\n]+\n\s*([^,;\n]+),",
+        r"Coil:Cooling:DX:[^\n]*\n\s*([^,;\n]+),",
         idf_text,
         flags=re.IGNORECASE,
     ):
@@ -70,6 +83,10 @@ def patch_catalog_from_expanded_idf(
     patched: list[IoPoint] = []
     ahu_ids = ahu_ids or []
     coil_meta: dict[str, str | None] = {}
+    warmest_by_ahu: dict[str, str | None] = {}
+    for ahu_id in ahu_ids or []:
+        loop = f"{ahu_id} PackagedVAV"
+        warmest_by_ahu[ahu_id] = _warmest_setpoint_manager_name(idf_text, loop)
     if ahu_ids:
         coil_meta = _coil_schedule_names(idf_text, f"{ahu_ids[0]} PackagedVAV")
 
@@ -93,6 +110,10 @@ def patch_catalog_from_expanded_idf(
                     "notes": f"Availability schedule for {coil_meta['heating_coil']}; keeps fan operational when off.",
                 }
             )
+        elif point.role_id.endswith(".supply_air_temp_setpoint") and point.equipment_id:
+            mgr = warmest_by_ahu.get(point.equipment_id)
+            if mgr:
+                p = p.model_copy(update={"actuator_key": mgr})
         patched.append(p)
     return patched
 

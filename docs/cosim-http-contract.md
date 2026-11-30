@@ -10,7 +10,25 @@ Implementations MUST use these paths only (no parallel `/v1/cosim/…` API).
 
 `GET /health`, `GET /healthz`, or **`GET /v1/health`** — service OK, `engine: energyplus`, `contract_version`, listed `bundles`, and `capabilities` (null release, correlation fields, declared unsupported/synthetic outputs).
 
-`GET /v1/capabilities` — capability discovery only.
+`GET /v1/capabilities` — capability discovery only. `capabilities.model_download: true` advertises NF-compatible model download (alias of the artifact routes below). The `capabilities.model_artifacts` map lists the same read-only download paths for experts and automation (no secrets in files).
+
+## Model artifacts (read-only)
+
+Discover and download bundle maps and the **exact prepared IDF/EPW** a live session runs (post layout build, version transition, ExpandObjects, and co-sim patches).
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| `GET` | `/v1/models` | List co-sim bundles with `sha256` and download links for static bundle files. |
+| `GET` | `/v1/models/{model_id}` | Bundle metadata, run period, weather kind, and `files` (`bundle.json`, `role_map.json`, `energyplus_object_map.json`, `idf_prep.json` when present). |
+| `GET` | `/v1/models/{model_id}/files/{filename}` | Download a whitelisted bundle file (`filename` one of the names above). |
+| `GET` | `/v1/models/{model_id}/idf` | Bundle **base/source IDF** when shipped (`bundle.json` → `idf`, or `prepared.idf` in the bundle dir). |
+| `GET` | `/v1/models/{model_id}/idf?session_id=` | Optional: that session’s **prepared** IDF (`cosim_expanded.idf`); `session_id` must match `model_id`. |
+| `GET` | `/v1/sessions/{session_id}/model` | JSON manifest (NF plugin): `model_id`, `bundle`, `energyplus_version`, `idf_version`, `idf_sha256`, `idf_bytes`, `idf_url` (same bytes as `idf_url`), plus nested `idf` / `epw` / `effective_role_map` / `bundle_files`. |
+| `GET` | `/v1/sessions/{session_id}/model/idf` | Prepared IDF body (`application/x-idf`). |
+| `GET` | `/v1/sessions/{session_id}/model/epw` | Weather file used for the session. |
+| `GET` | `/v1/sessions/{session_id}/model/role_map` | Effective role map after expanded-IDF binding patches (JSON + `X-Cosim-Sha256`). |
+
+Binary/JSON download responses include headers `X-Cosim-Sha256`, `X-Cosim-Filename`, and `X-EnergyPlus-Version` when known. IDF responses also include **`X-IDF-SHA256`** (same digest as `X-Cosim-Sha256`); session manifest `idf_sha256` must match the SHA-256 of the bytes returned at `idf_url`.
 
 ## Sessions
 
@@ -24,13 +42,33 @@ Implementations MUST use these paths only (no parallel `/v1/cosim/…` API).
 
 `201` → `{ "session_id", "model_id", "status", "timestep_minutes", "engine", "capabilities", "warmup_typical_steps", … }`
 
-Session create may exceed 120s wall clock: one-time IDF build, official `IDFVersionUpdater` transitions (when needed), ExpandObjects sizing, then live startup. Clients should treat `warmup_typical_steps` (~15840 zone steps to run-period noon) as documented fast-forward cost, not a hidden timeout failure.
+Session `capabilities` include:
+
+- `run_period_calendar_start` — simulation clock at weather run-period start (typically `MM-DDT00:00` on the bundle day).
+- `operational_start_simulation_time` — documented functional-test start (e.g. `07-21T12:00` noon on the run-period day, after fast-forward).
+- `writable_roles` — bundle `role_id`s with live EnergyPlus actuators (includes per-VAV `min_flow_fraction`, RTU coil availability, OA damper, supply fan, optional `supply_air_temp_setpoint`, etc.).
+- `vav_airflow_output_unit` / `vav_airflow_source_variable` — volumetric airflow outputs use **`System Node Standard Density Volume Flow Rate`** (m³/s), not raw mass flow.
+
+Session create may exceed 120s wall clock: one-time IDF build, official `IDFVersionUpdater` transitions (when needed), ExpandObjects sizing, then live startup. Clients should treat `warmup_typical_steps` (~15840 zone steps to `operational_start_simulation_time`) as documented fast-forward cost, not a hidden timeout failure.
 
 ### Step (release one held timestep)
 
 `POST /v1/sessions/{session_id}/step`
 
-Optional body: same shape as **documented** actuators (`actuators` array), applied for this step only.
+Optional body:
+
+```json
+{
+  "request_command_id": "client-step-token",
+  "actuators": [
+    { "role_id": "rtu-1.oa_damper_command", "value": 0.0 }
+  ]
+}
+```
+
+`request_command_id` is echoed on the response when supplied; the server generates a UUID only when omitted. **One step request advances exactly one zone timestep** (the held clock releases once).
+
+Actuator queues: `PUT`/`POST` … `/actuators` **merge** into the pending batch per `role_id` (later writes override the same role). Step body actuators merge with any pending queue for that step only.
 
 `200` → simulation timestamp fields plus:
 
@@ -98,7 +136,7 @@ Queued values apply at the next `step` (or on the same request if actuators are 
 
 ### Outputs (last completed step)
 
-`GET /v1/sessions/{session_id}/outputs` — same `outputs` array as the latest step response.
+`GET /v1/sessions/{session_id}/outputs` — same `outputs` array as the latest step response, plus non-null `simulation_time` (`MM-DDTHH:MM`) from the last completed step when available.
 
 ### Stop
 

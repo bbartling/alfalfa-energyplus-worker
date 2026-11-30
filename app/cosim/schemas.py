@@ -82,6 +82,16 @@ class ActuatorWrite(BaseModel):
     actuators: list[ActuatorItem] = Field(default_factory=list)
 
 
+class StepRequest(BaseModel):
+    """Optional body for POST .../step (actuators + client correlation id)."""
+
+    actuators: list[ActuatorItem] = Field(default_factory=list)
+    request_command_id: str | None = Field(
+        default=None,
+        description="Client token echoed on the step response; server generates one if omitted.",
+    )
+
+
 class PluginActuatorItem(BaseModel):
     """nf-hvac-functional-test sim-device POST /actuators body item."""
 
@@ -190,6 +200,20 @@ DEFAULT_CAPABILITIES: dict[str, Any] = {
     "synthetic_outputs": ["rtu-1.duct_static", "rtu-1.fan_status", "plant.pump_status"],
     "unsupported_certification": ["duct_static_from_setpoint", "fan_headroom_from_setpoint"],
     "vav_max_flow_strategy": "scheduled_minimum_air_flow_fraction_to_terminal_maximum",
+    "run_period_calendar_start": "MM-DDT00:00",
+    "operational_start_simulation_time": "MM-DDT12:00",
     "oa_recirc_strategy": "outdoor_air_controller_mass_flow_override",
     "coil_off_strategy": "availability_schedule_override",
+    "model_download": True,
+    "model_artifacts": {
+        "list_models": "GET /v1/models",
+        "bundle_detail": "GET /v1/models/{model_id}",
+        "bundle_files": "GET /v1/models/{model_id}/files/{filename}",
+        "bundle_idf": "GET /v1/models/{model_id}/idf",
+        "bundle_idf_session_prepared": "GET /v1/models/{model_id}/idf?session_id={session_id}",
+        "session_model": "GET /v1/sessions/{session_id}/model",
+        "session_idf": "GET /v1/sessions/{session_id}/model/idf",
+        "session_epw": "GET /v1/sessions/{session_id}/model/epw",
+        "session_role_map": "GET /v1/sessions/{session_id}/model/role_map",
+    },
 }

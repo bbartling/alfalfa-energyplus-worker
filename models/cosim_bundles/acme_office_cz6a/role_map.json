@@ -72,14 +72,30 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "rtu-1 PackagedVAV Supply Fan Outlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Converted from mass flow (kg/s) using air density."
+      "notes": "Standard-density volumetric flow at the supply fan outlet node."
+    },
+    {
+      "role_id": "rtu-1.supply_air_temp_setpoint",
+      "openfdd_role": "supply_air_temperature_setpoint",
+      "equipment_id": "rtu-1",
+      "writable": true,
+      "unit": "\u00b0C",
+      "binding_kind": "actuator",
+      "energyplus_variable": null,
+      "energyplus_key": null,
+      "actuator_component": "SetpointManager:Warmest",
+      "actuator_control": "Maximum Setpoint Temperature",
+      "actuator_key": "rtu-1 PackagedVAV Warmest",
+      "idf_terminal_name": null,
+      "default_provenance": "energyplus_live",
+      "notes": "Warmest SAT manager maximum; duct static is not modeled (synthetic only)."
     },
     {
       "role_id": "rtu-1.oa_damper_command",
@@ -312,14 +328,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-north-01 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-north-01.min_flow_fraction",
@@ -376,14 +392,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-north-02 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-north-02.min_flow_fraction",
@@ -440,14 +456,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-north-03 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-north-03.min_flow_fraction",
@@ -504,14 +520,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-north-04 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-north-04.min_flow_fraction",
@@ -568,14 +584,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-south-01 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-south-01.min_flow_fraction",
@@ -632,14 +648,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-south-02 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-south-02.min_flow_fraction",
@@ -696,14 +712,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-south-03 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-south-03.min_flow_fraction",
@@ -760,14 +776,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-south-04 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-south-04.min_flow_fraction",
@@ -824,14 +840,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-east-01 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-east-01.min_flow_fraction",
@@ -888,14 +904,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-east-02 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-east-02.min_flow_fraction",
@@ -952,14 +968,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-east-03 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-east-03.min_flow_fraction",
@@ -1016,14 +1032,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-west-01 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-west-01.min_flow_fraction",
@@ -1080,14 +1096,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-west-02 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-west-02.min_flow_fraction",
@@ -1144,14 +1160,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-west-03 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-west-03.min_flow_fraction",
@@ -1208,14 +1224,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-core-01 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-core-01.min_flow_fraction",
@@ -1272,14 +1288,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-core-02 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-core-02.min_flow_fraction",
@@ -1336,14 +1352,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-core-03 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-core-03.min_flow_fraction",
@@ -1400,14 +1416,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f1-core-04 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f1-core-04.min_flow_fraction",
@@ -1464,14 +1480,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-north-01 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-north-01.min_flow_fraction",
@@ -1528,14 +1544,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-north-02 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-north-02.min_flow_fraction",
@@ -1592,14 +1608,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-north-03 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-north-03.min_flow_fraction",
@@ -1656,14 +1672,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-north-04 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-north-04.min_flow_fraction",
@@ -1720,14 +1736,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-south-01 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-south-01.min_flow_fraction",
@@ -1784,14 +1800,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-south-02 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-south-02.min_flow_fraction",
@@ -1848,14 +1864,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-south-03 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-south-03.min_flow_fraction",
@@ -1912,14 +1928,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-south-04 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-south-04.min_flow_fraction",
@@ -1976,14 +1992,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-east-01 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-east-01.min_flow_fraction",
@@ -2040,14 +2056,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-east-02 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-east-02.min_flow_fraction",
@@ -2104,14 +2120,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-east-03 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-east-03.min_flow_fraction",
@@ -2168,14 +2184,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-west-01 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-west-01.min_flow_fraction",
@@ -2232,14 +2248,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-west-02 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-west-02.min_flow_fraction",
@@ -2296,14 +2312,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-west-03 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-west-03.min_flow_fraction",
@@ -2360,14 +2376,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-core-01 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-core-01.min_flow_fraction",
@@ -2424,14 +2440,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-core-02 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-core-02.min_flow_fraction",
@@ -2488,14 +2504,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-core-03 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-core-03.min_flow_fraction",
@@ -2552,14 +2568,14 @@
       "writable": false,
       "unit": "m\u00b3/s",
       "binding_kind": "variable",
-      "energyplus_variable": "System Node Mass Flow Rate",
+      "energyplus_variable": "System Node Standard Density Volume Flow Rate",
       "energyplus_key": "zone-f2-core-04 Supply Inlet",
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Standard-density volumetric flow at the terminal supply inlet node."
     },
     {
       "role_id": "vav-f2-core-04.min_flow_fraction",

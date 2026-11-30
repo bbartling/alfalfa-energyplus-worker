@@ -79,8 +79,7 @@ def test_live_step_holds_clock_and_oa_actuator_changes_mix(energyplus_root: Path
     assert minutes[-1] != minutes[0] or len(set(minutes)) >= 2, "sim clock should advance one minute per step"
 
     before_oa_frac = _value(pkt.outputs, "rtu-1.oa_damper_position")
-    session.engine.submit_actuators({"rtu-1.oa_damper_command": 0.0})
-    pkt2 = session.step()
+    pkt2 = session.step({"rtu-1.oa_damper_command": 0.0})
     after_mat = _value(pkt2.outputs, "rtu-1.mat")
     after_rat = _value(pkt2.outputs, "rtu-1.rat")
     after_oa_frac = _value(pkt2.outputs, "rtu-1.oa_damper_position")
@@ -100,3 +99,95 @@ def test_live_step_holds_clock_and_oa_actuator_changes_mix(energyplus_root: Path
 
     session.stop()
     time.sleep(0.5)
+
+
+def _fast_forward_to_operational(manager, model_id: str, tmp_path_factory):
+    os.environ["COSIM_DATA"] = str(tmp_path_factory.mktemp("cosim-data"))
+    session = manager.create(model_id)
+    pkt = None
+    for _ in range(20000):
+        pkt = session.step(timeout_s=1200)
+        if (
+            not pkt.warmup
+            and pkt.sim_month == 7
+            and pkt.sim_day == 21
+            and (pkt.sim_hour or 0) >= 12
+        ):
+            break
+    assert pkt is not None
+    return session, pkt
+
+
+def test_coils_off_dat_tracks_mat_with_fan_heat(energyplus_root: Path, tmp_path_factory) -> None:
+    os.environ["ENERGYPLUS_ROOT"] = str(energyplus_root)
+    from app.cosim.sessions import SessionManager
+
+    manager = SessionManager(eplus_root=energyplus_root)
+    session, _pkt = _fast_forward_to_operational(manager, "acme_office_cz6a", tmp_path_factory)
+    settled = False
+    delta: float | None = None
+    for _ in range(90):
+        pkt = session.step(
+            {
+                "rtu-1.cooling_availability_command": 0.0,
+                "rtu-1.heating_availability_command": 0.0,
+            },
+            timeout_s=600,
+        )
+        mat = _value(pkt.outputs, "rtu-1.mat")
+        dat = _value(pkt.outputs, "rtu-1.dat")
+        if mat is None or dat is None:
+            continue
+        delta = dat - mat
+        if 0.0 <= delta <= 1.8:
+            settled = True
+            break
+    assert settled, (
+        f"coils off: expected DAT≈MAT+fan heat, got dat-mat={delta if delta is not None else 'n/a'} K"
+    )
+    session.stop()
+
+
+def test_vav_min_flow_fraction_one_near_design_max(energyplus_root: Path, tmp_path_factory) -> None:
+    import json
+
+    os.environ["ENERGYPLUS_ROOT"] = str(energyplus_root)
+    design = json.loads(
+        (REPO / "models/generated/acme_office_cz6a/design_values.json").read_text(encoding="utf-8")
+    )
+    max_by_vav = {v["id"]: float(v["max_airflow_m3_s"]["value"]) for v in design["vavs"]}
+    from app.cosim.sessions import SessionManager
+
+    manager = SessionManager(eplus_root=energyplus_root)
+    session, _pkt = _fast_forward_to_operational(manager, "acme_office_cz6a", tmp_path_factory)
+    fan_m3_s = 7.19348
+    min_flow_cmds = {f"{vid}.min_flow_fraction": 1.0 for vid in max_by_vav}
+    below: list[str] = []
+    for _ in range(180):
+        pkt = session.step(
+            {
+                "rtu-1.supply_fan_command": fan_m3_s * 1.2,
+                **min_flow_cmds,
+            },
+            timeout_s=600,
+        )
+        below = []
+        for vid, vmax in max_by_vav.items():
+            flow = _value(pkt.outputs, f"{vid}.airflow")
+            if flow is None or flow < 0.9 * vmax:
+                below.append(vid)
+        if not below:
+            break
+    assert not below, f"terminals below 90% of design max after settle: {below[:5]}"
+    session.stop()
+
+
+def test_step_echoes_client_request_command_id(energyplus_root: Path, tmp_path_factory) -> None:
+    os.environ["ENERGYPLUS_ROOT"] = str(energyplus_root)
+    from app.cosim.sessions import SessionManager
+
+    manager = SessionManager(eplus_root=energyplus_root)
+    session, _pkt = _fast_forward_to_operational(manager, "acme_office_cz6a", tmp_path_factory)
+    pkt = session.engine.step(request_command_id="client-token-99")
+    assert pkt.request_command_id == "client-token-99"
+    session.stop()
