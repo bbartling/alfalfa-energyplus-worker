@@ -1,0 +1,69 @@
+"""Request/response models for live co-simulation sessions."""
+
+from __future__ import annotations
+
+from enum import Enum
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+
+class ValueProvenance(str, Enum):
+    energyplus_live = "energyplus_live"
+    energyplus_report = "energyplus_report"
+    synthetic = "synthetic"
+
+
+class IoPoint(BaseModel):
+    role_id: str
+    openfdd_role: str | None = None
+    equipment_id: str | None = None
+    writable: bool = False
+    unit: str
+    energyplus_variable: str | None = None
+    energyplus_key: str | None = None
+    default_provenance: ValueProvenance = ValueProvenance.energyplus_live
+    notes: str | None = None
+
+
+class SessionCreate(BaseModel):
+    model_id: str = Field(default="acme_office_cz6a", description="Only ACME office preset is supported.")
+    begin_month: int = 7
+    begin_day: int = 21
+
+
+class SessionInfo(BaseModel):
+    session_id: str
+    model_id: str
+    status: str
+    energyplus_version: str | None = None
+    idf_path: str | None = None
+    timestep_minutes: int = 1
+    mode: str = "live_pyenergyplus"
+    error: str | None = None
+
+
+class ActuatorWrite(BaseModel):
+    values: dict[str, float] = Field(default_factory=dict)
+
+
+class PointValue(BaseModel):
+    role_id: str
+    value: float | None
+    unit: str
+    provenance: ValueProvenance
+    openfdd_role: str | None = None
+    equipment_id: str | None = None
+
+
+class StepResult(BaseModel):
+    session_id: str
+    step_index: int
+    sim_year: int | None = None
+    sim_month: int | None = None
+    sim_day: int | None = None
+    sim_hour: int | None = None
+    sim_minute: int | None = None
+    warmup: bool
+    outputs: list[PointValue]
+    meta: dict[str, Any] = Field(default_factory=dict)

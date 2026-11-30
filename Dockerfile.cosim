@@ -1,0 +1,44 @@
+# Live ACME co-simulation (EnergyPlus 26.1 + pyenergyplus). Not the batch /v1/jobs worker.
+FROM ubuntu:24.04
+
+ARG DEBIAN_FRONTEND=noninteractive
+ARG ENERGYPLUS_VERSION=26.1.0
+ARG ENERGYPLUS_SHA=6f2e40d102
+ARG ENERGYPLUS_RELEASE_SHA256=b651f4197bfc147a0f66dc92c58895d1748bdadb7a0288145fa9d50375edfbca
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    ENERGYPLUS_ROOT=/opt/EnergyPlus-26-1-0 \
+    ENERGYPLUS_EXE=/opt/EnergyPlus-26-1-0/energyplus \
+    COSIM_DATA=/var/lib/cosim/sessions \
+    PORT=8081
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl python3 python3-pip python3-venv \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN set -eux; \
+    archive="EnergyPlus-${ENERGYPLUS_VERSION}-${ENERGYPLUS_SHA}-Linux-Ubuntu24.04-x86_64.tar.gz"; \
+    url="https://github.com/NatLabRockies/EnergyPlus/releases/download/v${ENERGYPLUS_VERSION}/${archive}"; \
+    curl --fail --location --retry 4 --output "/tmp/${archive}" "${url}"; \
+    echo "${ENERGYPLUS_RELEASE_SHA256}  /tmp/${archive}" | sha256sum --check -; \
+    mkdir -p /opt; \
+    tar -xzf "/tmp/${archive}" -C /opt; \
+    mv "/opt/EnergyPlus-${ENERGYPLUS_VERSION}-${ENERGYPLUS_SHA}-Linux-Ubuntu24.04-x86_64" "${ENERGYPLUS_ROOT}"; \
+    chmod +x "${ENERGYPLUS_EXE}"; \
+    rm "/tmp/${archive}"; \
+    "${ENERGYPLUS_EXE}" --version
+
+WORKDIR /app
+ENV PYTHONPATH="/app:${ENERGYPLUS_ROOT}"
+COPY requirements.txt requirements-cosim.txt ./
+RUN pip3 install --no-cache-dir -r requirements.txt -r requirements-cosim.txt
+COPY app app
+COPY models models
+RUN mkdir -p "${COSIM_DATA}"
+
+EXPOSE 8081
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
+  CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:' + __import__('os').environ.get('PORT','8081') + '/healthz', timeout=3)"
+
+CMD ["sh", "-c", "uvicorn app.cosim_main:app --host 0.0.0.0 --port ${PORT} --workers 1"]

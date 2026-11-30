@@ -114,6 +114,32 @@ Artifacts land in `models/generated/`:
 
 See `models/generic_office/schema.md` for layout and `design_values.json` key documentation.
 
+## Live co-simulation (ACME office, EnergyPlus 26.1)
+
+**What is live:** `app/cosim_main.py` runs **EnergyPlus 26.1** via **pyenergyplus** inside one container. A `callback_end_zone_timestep_after_zone_reporting` handler **blocks after each weather-file zone timestep** until `POST /step` releases it. Timestep is **60/hour (1 minute)** on the ACME `acme_office_cz6a` layout (PR #16). Actuators use EMS + Runtime API handles (OA mass flow, supply fan flow, VAV max flow). Outputs carry `provenance`: `energyplus_live`, `energyplus_report`, or `synthetic` (fan status, duct static, some plant booleans).
+
+**What is not live:** The batch twin calibration path, `develop`’s `/v1/jobs` zip worker, finished CSV/SQLite replay, and Alfalfa are unchanged and are **not** this co-sim. Session prep still runs a **one-time** `energyplus -x` expand+sizing pass; sizing days are **not** client-stepped.
+
+### Run beside another Docker stack (Linux VM / desktop)
+
+```bash
+export EXTERNAL_DOCKER_NETWORK=your_app_network
+docker compose -f compose.cosim.yaml up --build -d
+curl -s http://127.0.0.1:8081/healthz | jq .
+```
+
+### HTTP sketch
+
+- `POST /v1/cosim/sessions` — start ACME model (Madison TMY3), returns `session_id`
+- `GET /v1/cosim/sessions/{id}/io` — Open-FDD v5.0.22 role mapping + EnergyPlus keys
+- `PUT .../actuators` — queue writes (`rtu-1.oa_damper_command` kg/s, `vav-….airflow_sp` m³/s, `rtu-1.supply_fan_command`)
+- `POST .../step` — advance **one** held minute; response includes stamped sim time and outputs
+- `DELETE .../session` — stop EnergyPlus
+
+Example: `python3 examples/cosim_client.py --base http://127.0.0.1:8081`
+
+Evidence artifacts: `tests/fixtures/acme_cosim_*_eplusout_success.txt` and `pytest -m cosim_live` (needs `ENERGYPLUS_ROOT`).
+
 ## Security
 
 The quickstart binds `127.0.0.1:18080` only and runs with `TWIN_ENV=demo`. It does not bind port 80. `TWIN_ENV=prod` refuses to start when the bootstrap key is missing, is `local-demo-key`, or is shorter than 32 characters, and it refuses an open dashboard. API keys are tenant scoped: a key sees only its tenant's sites, jobs, and webhooks. Put your own TLS proxy in front. Alfalfa is not authenticated upstream, so leave it on the internal network.
