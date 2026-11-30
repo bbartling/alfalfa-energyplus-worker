@@ -129,3 +129,63 @@ def test_generator_has_no_stale_sat_or_fan_power_binding():
     assert "SetpointManager:Warmest" not in src
     assert '"Fan Electric Power"' not in src
     assert 'actuator_component="System Node Setpoint"' in src
+
+
+MIXED_AIR_IDF = (
+    "NodeList,\n"
+    "  rtu-1 PackagedVAV Mixed Air Nodes,     !- Name\n"
+    "  rtu-1 PackagedVAV Mixed Air Outlet,    !- Node 1 Name\n"
+    "  rtu-1 PackagedVAV Cooling Coil Outlet; !- Node 2 Name\n"
+    "\n"
+    "SetpointManager:MixedAir,\n"
+    "  rtu-1 PackagedVAV Cooling Coil Air Temp Manager,  !- Name\n"
+    "  Temperature,                                      !- Control Variable\n"
+    "  rtu-1 PackagedVAV Supply Fan Outlet,              !- Reference Setpoint Node Name\n"
+    "  rtu-1 PackagedVAV Heating Coil Outlet,            !- Fan Inlet Node Name\n"
+    "  rtu-1 PackagedVAV Supply Fan Outlet,              !- Fan Outlet Node Name\n"
+    "  rtu-1 PackagedVAV Mixed Air Nodes;                !- Setpoint Node or NodeList Name\n"
+    "\n"
+    "SetpointManager:MixedAir,\n"
+    "  rtu-1 PackagedVAV Heating Coil Air Temp Manager,  !- Name\n"
+    "  Temperature,                                      !- Control Variable\n"
+    "  rtu-1 PackagedVAV Supply Path Inlet,              !- Reference Setpoint Node Name\n"
+    "  rtu-1 PackagedVAV Heating Coil Outlet,            !- Fan Inlet Node Name\n"
+    "  rtu-1 PackagedVAV Supply Fan Outlet,              !- Fan Outlet Node Name\n"
+    "  rtu-1 PackagedVAV Heating Coil Outlet;            !- Setpoint Node or NodeList Name\n"
+)
+
+
+def test_sat_role_picks_up_mixed_air_followers_of_its_node():
+    points = [_sat_point("rtu-1", "placeholder")]
+    out = patch_catalog_from_expanded_idf(WARMEST_FLOW_IDF + "\n" + MIXED_AIR_IDF, points, ahu_ids=["rtu-1"])
+    assert out[0].follower_setpoint_nodes == [
+        "rtu-1 PackagedVAV Mixed Air Outlet",
+        "rtu-1 PackagedVAV Cooling Coil Outlet",
+    ]
+
+
+class _FakeExchange:
+    def __init__(self, values):
+        self.values = dict(values)
+        self.resets = []
+
+    def get_actuator_value(self, _state, handle):
+        return self.values[handle]
+
+    def set_actuator_value(self, _state, handle, value):
+        self.values[handle] = value
+
+    def reset_actuator(self, _state, handle):
+        self.resets.append(handle)
+
+
+def test_node_override_shifts_followers_by_the_same_delta():
+    engine = CosimEngine(energyplus_root=Path("/tmp"), catalog=[])
+    ex = _FakeExchange({1: 15.0, 2: 14.2, 3: 14.2})  # manager wrote 15.0; MixedAir followers 0.8 K below
+    engine._api = type("Api", (), {"exchange": ex})()
+    engine._actuator_handles["rtu-1.supply_air_temp_setpoint"] = 1
+    engine._follower_handles["rtu-1.supply_air_temp_setpoint"] = [2, 3]
+    engine._override_node_setpoint(None, "rtu-1.supply_air_temp_setpoint", 13.0)
+    assert ex.values == {1: 13.0, 2: 12.2, 3: 12.2}
+    engine._reset_followers(None, "rtu-1.supply_air_temp_setpoint")
+    assert ex.resets == [2, 3]

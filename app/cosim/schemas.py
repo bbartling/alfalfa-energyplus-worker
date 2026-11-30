@@ -37,6 +37,13 @@ class IoPoint(BaseModel):
     idf_terminal_name: str | None = None
     default_provenance: ValueProvenance = ValueProvenance.energyplus_live
     notes: str | None = None
+    follower_setpoint_nodes: list[str] | None = Field(
+        default=None,
+        description=(
+            "Node-setpoint roles only: nodes whose setpoint a SetpointManager:MixedAir derives from this node "
+            "(resolved per session from the expanded IDF). They are shifted by the same amount as the written value."
+        ),
+    )
 
 
 class SessionCreate(BaseModel):

@@ -52,6 +52,44 @@ def _warmest_setpoint_node(idf_text: str, airloop_name: str) -> str | None:
     return None
 
 
+def _node_list(idf_text: str, name: str) -> list[str]:
+    """Expand a NodeList name to its nodes; a plain node name is returned as a one-item list."""
+    match = re.search(
+        r"^NodeList,\s*\n\s*" + re.escape(name) + r"\s*,([^;]*);",
+        idf_text,
+        flags=re.IGNORECASE | re.MULTILINE,
+    )
+    if not match:
+        return [name]
+    nodes = []
+    for line in match.group(1).splitlines():
+        value = line.split("!-")[0].strip().rstrip(",").strip()
+        if value:
+            nodes.append(value)
+    return nodes
+
+
+def _mixed_air_followers(idf_text: str, reference_node: str) -> list[str]:
+    """Setpoint nodes of SetpointManager:MixedAir objects whose reference node is ``reference_node``.
+
+    MixedAir managers run in the same setpoint pass as the warmest-zone manager, so they copy the manager's
+    value (less fan heat) before a node override at the reference can be seen; the engine shifts them too.
+    """
+    pattern = (
+        r"^SetpointManager:MixedAir,[^;]*?"
+        r"([^,;\n]+),\s*!-\s*Reference Setpoint Node Name[^;]*?"
+        r"([^,;\n]+)[,;]\s*!-\s*Setpoint Node or NodeList Name"
+    )
+    followers: list[str] = []
+    for match in re.finditer(pattern, idf_text, flags=re.IGNORECASE | re.MULTILINE):
+        if match.group(1).strip().lower() != reference_node.lower():
+            continue
+        for node in _node_list(idf_text, match.group(2).strip()):
+            if node.lower() != reference_node.lower() and node not in followers:
+                followers.append(node)
+    return followers
+
+
 def _coil_schedule_names(idf_text: str, ahu_system_prefix: str) -> dict[str, str | None]:
     """Discover DX / fuel coil names for availability schedule wiring."""
     cooling = None
@@ -121,9 +159,14 @@ def patch_catalog_from_expanded_idf(
             and point.equipment_id
             and point.actuator_component == "System Node Setpoint"
         ):
-            node = sat_node_by_ahu.get(point.equipment_id)
+            node = sat_node_by_ahu.get(point.equipment_id) or point.actuator_key
             if node:
-                p = p.model_copy(update={"actuator_key": node})
+                p = p.model_copy(
+                    update={
+                        "actuator_key": node,
+                        "follower_setpoint_nodes": _mixed_air_followers(idf_text, node) or None,
+                    }
+                )
         patched.append(p)
     return patched
 
