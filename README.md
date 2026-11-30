@@ -114,6 +114,20 @@ Artifacts land in `models/generated/`:
 
 See `models/generic_office/schema.md` for layout and `design_values.json` key documentation.
 
+## NF sibling bridge (ACME co-simulation)
+
+A separate container under `nf_bridge/` connects a **Normal Framework** station’s existing `nfft-sim.*` local BACnet points to an EnergyPlus **co-simulation HTTP API** without creating or deleting NF points. Intended for a VM/desktop sibling host, not a 1 GB board.
+
+- Config: `nf_bridge/config/acme_office.yaml` (Open-FDD 5.0.22 role ids → `nfft-sim.<equip>.<point>`).
+- Overlay: `compose.nf-sibling.yaml` joins `${NF_EXTERNAL_NETWORK}`; does not change `compose.yaml` services.
+- Defaults: loop off, PATCH off until `NF_BRIDGE_CONFIRM_PATCH=1`; see [nf_bridge/README.md](nf_bridge/README.md).
+
+```bash
+export NF_EXTERNAL_NETWORK=nf_default
+docker compose -f compose.yaml -f compose.nf-sibling.yaml --profile nf-bridge config
+pytest tests/test_nf_bridge.py -q
+```
+
 ## Security
 
 The quickstart binds `127.0.0.1:18080` only and runs with `TWIN_ENV=demo`. It does not bind port 80. `TWIN_ENV=prod` refuses to start when the bootstrap key is missing, is `local-demo-key`, or is shorter than 32 characters, and it refuses an open dashboard. API keys are tenant scoped: a key sees only its tenant's sites, jobs, and webhooks. Put your own TLS proxy in front. Alfalfa is not authenticated upstream, so leave it on the internal network.

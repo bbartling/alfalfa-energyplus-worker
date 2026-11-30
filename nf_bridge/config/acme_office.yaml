@@ -1,0 +1,117 @@
+version: "1"
+open_fdd: "5.0.22"
+title: ACME building co-sim bridge (rtu-1, hw-plant-1, 36 VAVs)
+equipment_ids:
+  - rtu-1
+  - hw-plant-1
+  - vav-f1-north-01
+  - vav-f1-north-02
+  - vav-f1-north-03
+  - vav-f1-north-04
+  - vav-f1-south-01
+  - vav-f1-south-02
+  - vav-f1-south-03
+  - vav-f1-south-04
+  - vav-f1-east-01
+  - vav-f1-east-02
+  - vav-f1-west-01
+  - vav-f1-west-02
+  - vav-f1-core-01
+  - vav-f1-core-02
+  - vav-f1-core-03
+  - vav-f1-core-04
+  - vav-f2-north-01
+  - vav-f2-north-02
+  - vav-f2-north-03
+  - vav-f2-north-04
+  - vav-f2-south-01
+  - vav-f2-south-02
+  - vav-f2-south-03
+  - vav-f2-south-04
+  - vav-f2-east-01
+  - vav-f2-east-02
+  - vav-f2-west-01
+  - vav-f2-west-02
+  - vav-f2-core-01
+  - vav-f2-core-02
+  - vav-f2-core-03
+  - vav-f2-core-04
+points:
+  - role_id: discharge-air-temp-sp
+    direction: actuator
+    nf_point: nfft-sim.rtu-1.discharge-air-temp-sp
+    unit: "C"
+    bacnet_object: "analog-value,1"
+    equipment_id: rtu-1
+  - role_id: duct-static-pressure-sp
+    direction: actuator
+    nf_point: nfft-sim.rtu-1.duct-static-pressure-sp
+    unit: "Pa"
+    bacnet_object: "analog-value,2"
+    equipment_id: rtu-1
+  - role_id: oa-damper-position-cmd
+    direction: actuator
+    nf_point: nfft-sim.rtu-1.oa-damper-position-cmd
+    unit: "%"
+    bacnet_object: "analog-value,3"
+    equipment_id: rtu-1
+  - role_id: supply-air-temp-sensor
+    direction: sensor
+    nf_point: nfft-sim.rtu-1.supply-air-temp
+    unit: "C"
+    bacnet_object: "analog-input,1"
+    equipment_id: rtu-1
+  - role_id: return-air-temp-sensor
+    direction: sensor
+    nf_point: nfft-sim.rtu-1.return-air-temp
+    unit: "C"
+    bacnet_object: "analog-input,2"
+    equipment_id: rtu-1
+  - role_id: mixed-air-temp-sensor
+    direction: sensor
+    nf_point: nfft-sim.rtu-1.mixed-air-temp
+    unit: "C"
+    bacnet_object: "analog-input,3"
+    equipment_id: rtu-1
+  - role_id: outside-air-temp-sensor
+    direction: sensor
+    nf_point: nfft-sim.rtu-1.outside-air-temp
+    unit: "C"
+    bacnet_object: "analog-input,4"
+    equipment_id: rtu-1
+  - role_id: duct-static-pressure-sensor
+    direction: sensor
+    nf_point: nfft-sim.rtu-1.duct-static-pressure
+    unit: "Pa"
+    bacnet_object: "analog-input,5"
+    equipment_id: rtu-1
+  - role_id: fan-speed-sensor
+    direction: sensor
+    nf_point: nfft-sim.rtu-1.fan-speed
+    unit: "1"
+    bacnet_object: "analog-input,6"
+    equipment_id: rtu-1
+  - role_id: oa-damper-position-sensor
+    direction: sensor
+    nf_point: nfft-sim.rtu-1.oa-damper-position
+    unit: "%"
+    bacnet_object: "analog-input,7"
+    equipment_id: rtu-1
+  - role_id: hw-supply-temp-sensor
+    direction: sensor
+    nf_point: nfft-sim.hw-plant-1.supply-temp
+    unit: "C"
+    bacnet_object: "analog-input,10"
+    equipment_id: hw-plant-1
+  - role_id: hw-return-temp-sensor
+    direction: sensor
+    nf_point: nfft-sim.hw-plant-1.return-temp
+    unit: "C"
+    bacnet_object: "analog-input,11"
+    equipment_id: hw-plant-1
+  - role_id: boiler-enable-cmd
+    direction: actuator
+    nf_point: nfft-sim.hw-plant-1.boiler-enable-cmd
+    unit: "1"
+    bacnet_object: "binary-value,1"
+    equipment_id: hw-plant-1

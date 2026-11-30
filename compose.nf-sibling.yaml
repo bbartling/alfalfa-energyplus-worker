@@ -1,0 +1,44 @@
+# Overlay: sibling bridge container on the NF Docker network (does not modify compose.yaml services).
+# Intended for a VM or desktop host with enough CPU/RAM for EnergyPlus co-simulation — not a 1 GB board.
+#
+# Example:
+#   export NF_EXTERNAL_NETWORK=nf_default
+#   export NF_BRIDGE_NF_URL=http://nf-station:8080
+#   export NF_BRIDGE_COSIM_URL=http://energyplus-cosim:8090
+#   export NF_BRIDGE_CONFIRM_PATCH=1
+#   export NF_BRIDGE_ENABLE_LOOP=1
+#   docker compose -f compose.yaml -f compose.nf-sibling.yaml --profile nf-bridge up --build -d
+#
+# Opt-in on the station: create nfft-sim.* BACnet local points first; the bridge only PATCHes them.
+
+name: twin
+
+services:
+  nf-bridge:
+    profiles: [nf-bridge]
+    build:
+      dockerfile: Dockerfile.nf_bridge
+    image: nf-bridge:local
+    environment:
+      NF_BRIDGE_NF_URL: ${NF_BRIDGE_NF_URL:-http://nf-station:8080}
+      NF_BRIDGE_NF_TOKEN: ${NF_BRIDGE_NF_TOKEN:-}
+      NF_BRIDGE_COSIM_URL: ${NF_BRIDGE_COSIM_URL:-http://cosim:8090}
+      NF_BRIDGE_COSIM_ADAPTER: ${NF_BRIDGE_COSIM_ADAPTER:-documented}
+      NF_BRIDGE_CONFIG: ${NF_BRIDGE_CONFIG:-/config/acme_office.yaml}
+      NF_BRIDGE_MAP_PATH: ${NF_BRIDGE_MAP_PATH:-}
+      NF_BRIDGE_ENABLE_LOOP: ${NF_BRIDGE_ENABLE_LOOP:-0}
+      NF_BRIDGE_CONFIRM_PATCH: ${NF_BRIDGE_CONFIRM_PATCH:-0}
+      NF_BRIDGE_DRY_RUN: ${NF_BRIDGE_DRY_RUN:-0}
+      NF_BRIDGE_MODEL_ID: ${NF_BRIDGE_MODEL_ID:-acme_office_cz6a}
+      NF_BRIDGE_STEP_MINUTES: ${NF_BRIDGE_STEP_MINUTES:-1}
+      NF_BRIDGE_LOOP_INTERVAL_S: ${NF_BRIDGE_LOOP_INTERVAL_S:-60}
+    volumes:
+      - ./nf_bridge/config:/config:ro
+    networks:
+      - default
+      - nf-external
+
+networks:
+  nf-external:
+    name: ${NF_EXTERNAL_NETWORK:?set NF_EXTERNAL_NETWORK to the running NF stack network}
+    external: true
