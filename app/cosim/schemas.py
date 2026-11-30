@@ -204,4 +204,14 @@ DEFAULT_CAPABILITIES: dict[str, Any] = {
     "operational_start_simulation_time": "MM-DDT12:00",
     "oa_recirc_strategy": "outdoor_air_controller_mass_flow_override",
     "coil_off_strategy": "availability_schedule_override",
+    "model_artifacts": {
+        "list_models": "GET /v1/models",
+        "bundle_detail": "GET /v1/models/{model_id}",
+        "bundle_files": "GET /v1/models/{model_id}/files/{filename}",
+        "bundle_idf": "GET /v1/models/{model_id}/idf?session_id={session_id}",
+        "session_model": "GET /v1/sessions/{session_id}/model",
+        "session_idf": "GET /v1/sessions/{session_id}/model/idf",
+        "session_epw": "GET /v1/sessions/{session_id}/model/epw",
+        "session_role_map": "GET /v1/sessions/{session_id}/model/role_map",
+    },
 }

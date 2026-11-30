@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.cosim.engine import CosimEngine
-from app.cosim.schemas import IoPoint, ValueProvenance
+from app.cosim.schemas import IoPoint
 
 
 def test_submit_actuators_merges_pending_batches():

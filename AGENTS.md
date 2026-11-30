@@ -9,3 +9,4 @@
 - Unit tests: `pytest -m 'not cosim_live and not energyplus'`.
 - Live integration: `pytest -m cosim_live` with `ENERGYPLUS_ROOT` set.
 - Co-sim defect fixes (2025-11): coil availability IDF prep must wire **TwoSpeed** DX coils (not only `SingleSpeed`); `PUT` actuators merge; one `step` = one zone timestep; `GET …/outputs` returns `simulation_time`; VAV airflow reads standard-density volumetric flow (m³/s).
+- Model artifacts: `GET /v1/models`, session `…/model`, and `…/model/idf` (see `docs/cosim-http-contract.md`); logic in `app/cosim/model_artifacts.py`.

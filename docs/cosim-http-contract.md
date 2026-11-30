@@ -10,7 +10,24 @@ Implementations MUST use these paths only (no parallel `/v1/cosim/…` API).
 
 `GET /health`, `GET /healthz`, or **`GET /v1/health`** — service OK, `engine: energyplus`, `contract_version`, listed `bundles`, and `capabilities` (null release, correlation fields, declared unsupported/synthetic outputs).
 
-`GET /v1/capabilities` — capability discovery only.
+`GET /v1/capabilities` — capability discovery only. The `capabilities.model_artifacts` map lists read-only download paths for experts and automation (no secrets in files).
+
+## Model artifacts (read-only)
+
+Discover and download bundle maps and the **exact prepared IDF/EPW** a live session runs (post layout build, version transition, ExpandObjects, and co-sim patches).
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| `GET` | `/v1/models` | List co-sim bundles with `sha256` and download links for static bundle files. |
+| `GET` | `/v1/models/{model_id}` | Bundle metadata, run period, weather kind, and `files` (`bundle.json`, `role_map.json`, `energyplus_object_map.json`, `idf_prep.json` when present). |
+| `GET` | `/v1/models/{model_id}/files/{filename}` | Download a whitelisted bundle file (`filename` one of the names above). |
+| `GET` | `/v1/models/{model_id}/idf?session_id=` | Download the session’s prepared IDF (`cosim_expanded.idf`); `session_id` required; must match `model_id`. |
+| `GET` | `/v1/sessions/{session_id}/model` | JSON manifest: IDF/EPW/`effective_role_map` fingerprints, bundle file links, EnergyPlus version strings. |
+| `GET` | `/v1/sessions/{session_id}/model/idf` | Prepared IDF body (`application/x-idf`). |
+| `GET` | `/v1/sessions/{session_id}/model/epw` | Weather file used for the session. |
+| `GET` | `/v1/sessions/{session_id}/model/role_map` | Effective role map after expanded-IDF binding patches (JSON + `X-Cosim-Sha256`). |
+
+Binary/JSON download responses include headers `X-Cosim-Sha256`, `X-Cosim-Filename`, and `X-EnergyPlus-Version` when known. Manifest JSON embeds the same `sha256` fields.
 
 ## Sessions
 

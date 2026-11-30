@@ -8,6 +8,17 @@ from pathlib import Path
 from app.cosim.actuator_validate import validate_actuator_writes
 from app.cosim.bundle import list_bundle_ids
 from app.cosim.eplus_exec import resolve_energyplus_executable
+from app.cosim.model_artifacts import (
+    describe_bundle,
+    describe_session_model,
+    effective_role_map_points,
+    list_models_payload,
+    resolve_bundle_file,
+    session_epw_path,
+    session_idf_path,
+    sha256_file,
+    sha256_text,
+)
 from app.cosim.role_map import load_role_map
 from app.cosim.schemas import (
     CONTRACT_VERSION,
@@ -25,7 +36,8 @@ from app.cosim.schemas import (
     values_to_dict,
 )
 from app.cosim.sessions import SessionManager
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi.responses import FileResponse, JSONResponse
 
 app = FastAPI(
     title="EnergyPlus live co-simulation",
@@ -70,7 +82,167 @@ def health_v1() -> dict:
 
 @app.get("/v1/capabilities")
 def capabilities() -> dict:
-    return {"contract_version": CONTRACT_VERSION, "capabilities": DEFAULT_CAPABILITIES}
+    caps = dict(DEFAULT_CAPABILITIES)
+    caps["bundles"] = list_bundle_ids()
+    return {"contract_version": CONTRACT_VERSION, "capabilities": caps}
+
+
+def _binary_file_response(
+    path: Path,
+    *,
+    media_type: str,
+    download_name: str,
+    energyplus_version: str | None,
+    sha256: str,
+) -> FileResponse:
+    headers = {
+        "X-Cosim-Sha256": sha256,
+        "X-Cosim-Filename": download_name,
+    }
+    if energyplus_version:
+        headers["X-EnergyPlus-Version"] = energyplus_version
+    return FileResponse(
+        path,
+        media_type=media_type,
+        filename=download_name,
+        headers=headers,
+    )
+
+
+@app.get("/v1/models")
+def list_models() -> dict:
+    return list_models_payload()
+
+
+@app.get("/v1/models/{model_id}")
+def get_model_bundle(model_id: str) -> dict:
+    try:
+        return describe_bundle(model_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/v1/models/{model_id}/files/{filename}")
+def download_bundle_file(model_id: str, filename: str) -> FileResponse:
+    try:
+        path = resolve_bundle_file(model_id, filename)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    digest = sha256_file(path)
+    media = "application/json" if path.suffix == ".json" else "application/octet-stream"
+    return _binary_file_response(
+        path,
+        media_type=media,
+        download_name=f"{model_id}-{filename}",
+        energyplus_version=load_bundle_safe_version(model_id),
+        sha256=digest,
+    )
+
+
+def load_bundle_safe_version(model_id: str) -> str | None:
+    try:
+        return describe_bundle(model_id)["energyplus_version"]
+    except FileNotFoundError:
+        return None
+
+
+@app.get("/v1/models/{model_id}/idf")
+def download_model_idf(
+    model_id: str,
+    session_id: str = Query(..., description="Live session that materialized this bundle's prepared IDF"),
+) -> FileResponse:
+    try:
+        session = manager.get(session_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="session not found") from exc
+    if session.model_id != model_id:
+        raise HTTPException(
+            status_code=404,
+            detail=f"session {session_id!r} is model {session.model_id!r}, not {model_id!r}",
+        )
+    try:
+        path = session_idf_path(session)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    digest = sha256_file(path)
+    return _binary_file_response(
+        path,
+        media_type="application/x-idf",
+        download_name=f"{model_id}-{session_id[:8]}-cosim_expanded.idf",
+        energyplus_version=session.info.energyplus_version,
+        sha256=digest,
+    )
+
+
+@app.get("/v1/sessions/{session_id}/model")
+def get_session_model(session_id: str) -> dict:
+    try:
+        session = manager.get(session_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="session not found") from exc
+    return describe_session_model(session)
+
+
+@app.get("/v1/sessions/{session_id}/model/idf")
+def download_session_idf(session_id: str) -> FileResponse:
+    try:
+        session = manager.get(session_id)
+        path = session_idf_path(session)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="session not found") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    digest = sha256_file(path)
+    return _binary_file_response(
+        path,
+        media_type="application/x-idf",
+        download_name=f"{session.model_id}-{session_id[:8]}-cosim_expanded.idf",
+        energyplus_version=session.info.energyplus_version,
+        sha256=digest,
+    )
+
+
+@app.get("/v1/sessions/{session_id}/model/epw")
+def download_session_epw(session_id: str) -> FileResponse:
+    try:
+        session = manager.get(session_id)
+        path = session_epw_path(session)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="session not found") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    digest = sha256_file(path)
+    return _binary_file_response(
+        path,
+        media_type="application/octet-stream",
+        download_name=path.name,
+        energyplus_version=session.info.energyplus_version,
+        sha256=digest,
+    )
+
+
+@app.get("/v1/sessions/{session_id}/model/role_map")
+def download_session_role_map(session_id: str) -> JSONResponse:
+    try:
+        session = manager.get(session_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="session not found") from exc
+    points = effective_role_map_points(session)
+    body = {
+        "model_id": session.model_id,
+        "session_id": session_id,
+        "point_count": len(points),
+        "points": [p.model_dump() for p in points],
+    }
+    text = json.dumps(body, sort_keys=True)
+    digest = sha256_text(text)
+    return JSONResponse(
+        body,
+        headers={
+            "X-Cosim-Sha256": digest,
+            "X-EnergyPlus-Version": session.info.energyplus_version or "",
+        },
+    )
 
 
 @app.post("/v1/sessions", status_code=201, response_model=SessionInfo)
