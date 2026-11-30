@@ -12,12 +12,14 @@ from app.cosim_main import app, manager
 from fastapi.testclient import TestClient
 
 MODEL_ID = "acme_office_cz6a"
+PLANT_MODEL_ID = "ashrae901_large_office_chw"
 
 
-def test_list_models_includes_acme_bundle():
+def test_list_models_includes_both_bundles():
     payload = list_models_payload()
     ids = {m["model_id"] for m in payload["models"]}
     assert MODEL_ID in ids
+    assert PLANT_MODEL_ID in ids
 
 
 def test_describe_bundle_has_role_map_sha256():
