@@ -1,6 +1,5 @@
 {
   "model_id": "acme_office_cz6a",
-  "topology_id": "packaged_vav_hw_reheat",
   "points": [
     {
       "role_id": "rtu-1.oat",
@@ -14,6 +13,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -29,6 +29,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -44,6 +45,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -59,6 +61,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -74,6 +77,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": "Converted from mass flow (kg/s) using air density."
     },
@@ -89,8 +93,9 @@
       "actuator_component": "Outdoor Air Controller",
       "actuator_control": "Air Mass Flow Rate",
       "actuator_key": "rtu-1 PackagedVAV OA Controller",
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Outdoor air mass flow setpoint (OA controller actuator)."
+      "notes": null
     },
     {
       "role_id": "rtu-1.supply_fan_command",
@@ -104,6 +109,7 @@
       "actuator_component": "Fan",
       "actuator_control": "Fan Air Mass Flow Rate",
       "actuator_key": "rtu-1 PackagedVAV Supply Fan",
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -119,6 +125,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -134,6 +141,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -149,6 +157,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "synthetic",
       "notes": "Derived: 1 if Fan Electric Power > 50 W else 0."
     },
@@ -164,8 +173,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "synthetic",
-      "notes": "Derived from fan PLR and rated 600 Pa (affinity); not a controlled loop node."
+      "notes": "Derived from fan PLR; not a live pressure sensor."
     },
     {
       "role_id": "rtu-1.oa_damper_position",
@@ -179,6 +189,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_report",
       "notes": null
     },
@@ -194,6 +205,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -209,6 +221,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -224,23 +237,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
-    },
-    {
-      "role_id": "plant.boiler_status",
-      "openfdd_role": "boiler_operating_status",
-      "equipment_id": "Gas Boiler",
-      "writable": false,
-      "unit": "boolean",
-      "binding_kind": "synthetic",
-      "energyplus_variable": null,
-      "energyplus_key": null,
-      "actuator_component": null,
-      "actuator_control": null,
-      "actuator_key": null,
-      "default_provenance": "synthetic",
-      "notes": "Not wired; placeholder derived output."
     },
     {
       "role_id": "plant.pump_status",
@@ -254,8 +253,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "synthetic",
-      "notes": "Not wired; placeholder derived output."
+      "notes": "Synthetic placeholder (not a live actuator test)."
     },
     {
       "role_id": "vav-f1-north-01.zone_temp",
@@ -269,6 +269,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -284,8 +285,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-north-01.min_flow_fraction",
@@ -299,8 +301,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_north_01",
+      "idf_terminal_name": "zone-f1-north-01 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-north-01.damper_position",
@@ -314,6 +317,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -329,6 +333,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -344,8 +349,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-north-02.min_flow_fraction",
@@ -359,8 +365,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_north_02",
+      "idf_terminal_name": "zone-f1-north-02 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-north-02.damper_position",
@@ -374,6 +381,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -389,6 +397,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -404,8 +413,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-north-03.min_flow_fraction",
@@ -419,8 +429,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_north_03",
+      "idf_terminal_name": "zone-f1-north-03 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-north-03.damper_position",
@@ -434,6 +445,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -449,6 +461,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -464,8 +477,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-north-04.min_flow_fraction",
@@ -479,8 +493,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_north_04",
+      "idf_terminal_name": "zone-f1-north-04 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-north-04.damper_position",
@@ -494,6 +509,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -509,6 +525,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -524,8 +541,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-south-01.min_flow_fraction",
@@ -539,8 +557,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_south_01",
+      "idf_terminal_name": "zone-f1-south-01 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-south-01.damper_position",
@@ -554,6 +573,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -569,6 +589,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -584,8 +605,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-south-02.min_flow_fraction",
@@ -599,8 +621,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_south_02",
+      "idf_terminal_name": "zone-f1-south-02 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-south-02.damper_position",
@@ -614,6 +637,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -629,6 +653,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -644,8 +669,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-south-03.min_flow_fraction",
@@ -659,8 +685,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_south_03",
+      "idf_terminal_name": "zone-f1-south-03 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-south-03.damper_position",
@@ -674,6 +701,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -689,6 +717,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -704,8 +733,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-south-04.min_flow_fraction",
@@ -719,8 +749,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_south_04",
+      "idf_terminal_name": "zone-f1-south-04 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-south-04.damper_position",
@@ -734,6 +765,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -749,6 +781,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -764,8 +797,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-east-01.min_flow_fraction",
@@ -779,8 +813,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_east_01",
+      "idf_terminal_name": "zone-f1-east-01 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-east-01.damper_position",
@@ -794,6 +829,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -809,6 +845,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -824,8 +861,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-east-02.min_flow_fraction",
@@ -839,8 +877,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_east_02",
+      "idf_terminal_name": "zone-f1-east-02 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-east-02.damper_position",
@@ -854,6 +893,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -869,6 +909,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -884,8 +925,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-east-03.min_flow_fraction",
@@ -899,8 +941,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_east_03",
+      "idf_terminal_name": "zone-f1-east-03 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-east-03.damper_position",
@@ -914,6 +957,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -929,6 +973,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -944,8 +989,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-west-01.min_flow_fraction",
@@ -959,8 +1005,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_west_01",
+      "idf_terminal_name": "zone-f1-west-01 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-west-01.damper_position",
@@ -974,6 +1021,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -989,6 +1037,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1004,8 +1053,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-west-02.min_flow_fraction",
@@ -1019,8 +1069,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_west_02",
+      "idf_terminal_name": "zone-f1-west-02 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-west-02.damper_position",
@@ -1034,6 +1085,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1049,6 +1101,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1064,8 +1117,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-west-03.min_flow_fraction",
@@ -1079,8 +1133,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_west_03",
+      "idf_terminal_name": "zone-f1-west-03 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-west-03.damper_position",
@@ -1094,6 +1149,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1109,6 +1165,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1124,8 +1181,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-core-01.min_flow_fraction",
@@ -1139,8 +1197,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_core_01",
+      "idf_terminal_name": "zone-f1-core-01 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-core-01.damper_position",
@@ -1154,6 +1213,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1169,6 +1229,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1184,8 +1245,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-core-02.min_flow_fraction",
@@ -1199,8 +1261,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_core_02",
+      "idf_terminal_name": "zone-f1-core-02 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-core-02.damper_position",
@@ -1214,6 +1277,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1229,6 +1293,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1244,8 +1309,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-core-03.min_flow_fraction",
@@ -1259,8 +1325,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_core_03",
+      "idf_terminal_name": "zone-f1-core-03 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-core-03.damper_position",
@@ -1274,6 +1341,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1289,6 +1357,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1304,8 +1373,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f1-core-04.min_flow_fraction",
@@ -1319,8 +1389,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f1_core_04",
+      "idf_terminal_name": "zone-f1-core-04 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f1-core-04.damper_position",
@@ -1334,6 +1405,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1349,6 +1421,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1364,8 +1437,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-north-01.min_flow_fraction",
@@ -1379,8 +1453,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_north_01",
+      "idf_terminal_name": "zone-f2-north-01 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-north-01.damper_position",
@@ -1394,6 +1469,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1409,6 +1485,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1424,8 +1501,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-north-02.min_flow_fraction",
@@ -1439,8 +1517,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_north_02",
+      "idf_terminal_name": "zone-f2-north-02 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-north-02.damper_position",
@@ -1454,6 +1533,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1469,6 +1549,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1484,8 +1565,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-north-03.min_flow_fraction",
@@ -1499,8 +1581,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_north_03",
+      "idf_terminal_name": "zone-f2-north-03 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-north-03.damper_position",
@@ -1514,6 +1597,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1529,6 +1613,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1544,8 +1629,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-north-04.min_flow_fraction",
@@ -1559,8 +1645,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_north_04",
+      "idf_terminal_name": "zone-f2-north-04 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-north-04.damper_position",
@@ -1574,6 +1661,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1589,6 +1677,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1604,8 +1693,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-south-01.min_flow_fraction",
@@ -1619,8 +1709,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_south_01",
+      "idf_terminal_name": "zone-f2-south-01 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-south-01.damper_position",
@@ -1634,6 +1725,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1649,6 +1741,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1664,8 +1757,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-south-02.min_flow_fraction",
@@ -1679,8 +1773,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_south_02",
+      "idf_terminal_name": "zone-f2-south-02 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-south-02.damper_position",
@@ -1694,6 +1789,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1709,6 +1805,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1724,8 +1821,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-south-03.min_flow_fraction",
@@ -1739,8 +1837,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_south_03",
+      "idf_terminal_name": "zone-f2-south-03 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-south-03.damper_position",
@@ -1754,6 +1853,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1769,6 +1869,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1784,8 +1885,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-south-04.min_flow_fraction",
@@ -1799,8 +1901,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_south_04",
+      "idf_terminal_name": "zone-f2-south-04 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-south-04.damper_position",
@@ -1814,6 +1917,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1829,6 +1933,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1844,8 +1949,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-east-01.min_flow_fraction",
@@ -1859,8 +1965,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_east_01",
+      "idf_terminal_name": "zone-f2-east-01 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-east-01.damper_position",
@@ -1874,6 +1981,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1889,6 +1997,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1904,8 +2013,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-east-02.min_flow_fraction",
@@ -1919,8 +2029,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_east_02",
+      "idf_terminal_name": "zone-f2-east-02 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-east-02.damper_position",
@@ -1934,6 +2045,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1949,6 +2061,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -1964,8 +2077,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-east-03.min_flow_fraction",
@@ -1979,8 +2093,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_east_03",
+      "idf_terminal_name": "zone-f2-east-03 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-east-03.damper_position",
@@ -1994,6 +2109,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -2009,6 +2125,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -2024,8 +2141,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-west-01.min_flow_fraction",
@@ -2039,8 +2157,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_west_01",
+      "idf_terminal_name": "zone-f2-west-01 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-west-01.damper_position",
@@ -2054,6 +2173,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -2069,6 +2189,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -2084,8 +2205,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-west-02.min_flow_fraction",
@@ -2099,8 +2221,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_west_02",
+      "idf_terminal_name": "zone-f2-west-02 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-west-02.damper_position",
@@ -2114,6 +2237,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -2129,6 +2253,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -2144,8 +2269,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-west-03.min_flow_fraction",
@@ -2159,8 +2285,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_west_03",
+      "idf_terminal_name": "zone-f2-west-03 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-west-03.damper_position",
@@ -2174,6 +2301,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -2189,6 +2317,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -2204,8 +2333,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-core-01.min_flow_fraction",
@@ -2219,8 +2349,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_core_01",
+      "idf_terminal_name": "zone-f2-core-01 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-core-01.damper_position",
@@ -2234,6 +2365,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -2249,6 +2381,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -2264,8 +2397,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-core-02.min_flow_fraction",
@@ -2279,8 +2413,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_core_02",
+      "idf_terminal_name": "zone-f2-core-02 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-core-02.damper_position",
@@ -2294,6 +2429,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -2309,6 +2445,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -2324,8 +2461,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-core-03.min_flow_fraction",
@@ -2339,8 +2477,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_core_03",
+      "idf_terminal_name": "zone-f2-core-03 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-core-03.damper_position",
@@ -2354,6 +2493,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -2369,6 +2509,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     },
@@ -2384,8 +2525,9 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Terminal inlet mass flow converted to volumetric flow."
+      "notes": null
     },
     {
       "role_id": "vav-f2-core-04.min_flow_fraction",
@@ -2399,8 +2541,9 @@
       "actuator_component": "Schedule:Constant",
       "actuator_control": "Schedule Value",
       "actuator_key": "cosim_minfrac_vav_f2_core_04",
+      "idf_terminal_name": "zone-f2-core-04 VAV Reheat",
       "default_provenance": "energyplus_live",
-      "notes": "Writes the terminal minimum air-flow fraction schedule (0\u20131). Not a volumetric flow rate setpoint."
+      "notes": "Min air-flow fraction schedule (0\u20131); not volumetric max-flow SP."
     },
     {
       "role_id": "vav-f2-core-04.damper_position",
@@ -2414,6 +2557,7 @@
       "actuator_component": null,
       "actuator_control": null,
       "actuator_key": null,
+      "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
       "notes": null
     }

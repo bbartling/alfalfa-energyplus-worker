@@ -1,10 +1,12 @@
-"""Topology templates: map layout JSON to EnergyPlus keys and co-sim bindings."""
+"""Build-time role map for generic_office layout → EnergyPlus bindings (not imported at runtime)."""
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from app.cosim.schemas import IoPoint, ValueProvenance
 
-# open-fdd role slugs (subset for functional tests)
 OFDD = {
     "oat": "outside_air_temperature",
     "mat": "mixed_air_temperature",
@@ -22,35 +24,31 @@ OFDD = {
     "damper_position": "damper_position",
     "return_hw_temp": "return_hot_water_temperature",
     "hw_supply_temp": "hot_water_loop_supply_temperature",
-    "boiler_status": "boiler_operating_status",
-    "pump_status": "pump_operating_status",
     "pump_power": "pump_electric_power",
+    "pump_status": "pump_operating_status",
 }
 
 
-def _ahu_prefix(ahu_id: str, topology_id: str) -> str:
-    if topology_id == "packaged_vav_hw_reheat":
-        return f"{ahu_id} PackagedVAV"
-    raise ValueError(f"unsupported topology_id: {topology_id}")
+def load_object_map(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _vav_terminal_name(zone: str, topology_id: str) -> str:
-    if topology_id == "packaged_vav_hw_reheat":
-        return f"{zone} VAV Reheat"
-    raise ValueError(f"unsupported topology_id: {topology_id}")
-
-
-def _min_frac_schedule_name(vav_id: str) -> str:
-    slug = vav_id.replace("-", "_")
-    return f"cosim_minfrac_{slug}"
-
-
-def build_role_map_points(layout: dict, *, topology_id: str) -> list[IoPoint]:
-    """Expand layout + topology into a flat I/O catalog (no instance-specific code paths)."""
+def build_role_map_points(layout: dict, object_map: dict) -> list[IoPoint]:
+    """Expand layout + committed object-name map into role map points (all VAVs)."""
     points: list[IoPoint] = []
+    ahu_naming = object_map.get("ahu", {})
+    vav_naming = object_map.get("vav", {})
+    plant = object_map.get("plant", {})
+    system_suffix = ahu_naming.get("system_name_suffix", " PackagedVAV")
+    fan_suffix = ahu_naming.get("supply_fan_suffix", " Supply Fan")
+    oa_controller_suffix = ahu_naming.get("oa_controller_suffix", " OA Controller")
+    term_suffix = vav_naming.get("terminal_name_suffix", " VAV Reheat")
+    supply_inlet_suffix = vav_naming.get("supply_inlet_suffix", " Supply Inlet")
+    sched_prefix = vav_naming.get("min_flow_schedule_prefix", "cosim_minfrac_")
+
     for ahu in layout.get("ahus", []):
-        prefix = _ahu_prefix(ahu["id"], topology_id)
         ahu_id = ahu["id"]
+        sys = f"{ahu_id}{system_suffix}"
         points.extend(
             [
                 IoPoint(
@@ -67,7 +65,7 @@ def build_role_map_points(layout: dict, *, topology_id: str) -> list[IoPoint]:
                     equipment_id=ahu_id,
                     unit="°C",
                     energyplus_variable="System Node Temperature",
-                    energyplus_key=f"{prefix} Mixed Air Outlet",
+                    energyplus_key=f"{sys} Mixed Air Outlet",
                 ),
                 IoPoint(
                     role_id=f"{ahu_id}.rat",
@@ -75,7 +73,7 @@ def build_role_map_points(layout: dict, *, topology_id: str) -> list[IoPoint]:
                     equipment_id=ahu_id,
                     unit="°C",
                     energyplus_variable="System Node Temperature",
-                    energyplus_key=f"{prefix} Return Air Outlet",
+                    energyplus_key=f"{sys} Return Air Outlet",
                 ),
                 IoPoint(
                     role_id=f"{ahu_id}.dat",
@@ -83,7 +81,7 @@ def build_role_map_points(layout: dict, *, topology_id: str) -> list[IoPoint]:
                     equipment_id=ahu_id,
                     unit="°C",
                     energyplus_variable="System Node Temperature",
-                    energyplus_key=f"{prefix} Supply Fan Outlet",
+                    energyplus_key=f"{sys} Supply Fan Outlet",
                 ),
                 IoPoint(
                     role_id=f"{ahu_id}.supply_airflow",
@@ -91,7 +89,7 @@ def build_role_map_points(layout: dict, *, topology_id: str) -> list[IoPoint]:
                     equipment_id=ahu_id,
                     unit="m³/s",
                     energyplus_variable="System Node Mass Flow Rate",
-                    energyplus_key=f"{prefix} Supply Fan Outlet",
+                    energyplus_key=f"{sys} Supply Fan Outlet",
                     notes="Converted from mass flow (kg/s) using air density.",
                 ),
                 IoPoint(
@@ -103,8 +101,7 @@ def build_role_map_points(layout: dict, *, topology_id: str) -> list[IoPoint]:
                     binding_kind="actuator",
                     actuator_component="Outdoor Air Controller",
                     actuator_control="Air Mass Flow Rate",
-                    actuator_key=f"{prefix} OA Controller",
-                    notes="Outdoor air mass flow setpoint (OA controller actuator).",
+                    actuator_key=f"{sys}{oa_controller_suffix}",
                 ),
                 IoPoint(
                     role_id=f"{ahu_id}.supply_fan_command",
@@ -115,7 +112,7 @@ def build_role_map_points(layout: dict, *, topology_id: str) -> list[IoPoint]:
                     binding_kind="actuator",
                     actuator_component="Fan",
                     actuator_control="Fan Air Mass Flow Rate",
-                    actuator_key=f"{prefix} Supply Fan",
+                    actuator_key=f"{sys}{fan_suffix}",
                 ),
                 IoPoint(
                     role_id=f"{ahu_id}.fan_speed",
@@ -123,7 +120,7 @@ def build_role_map_points(layout: dict, *, topology_id: str) -> list[IoPoint]:
                     equipment_id=ahu_id,
                     unit="fraction",
                     energyplus_variable="Fan Part Load Ratio",
-                    energyplus_key=f"{prefix} Supply Fan",
+                    energyplus_key=f"{sys}{fan_suffix}",
                 ),
                 IoPoint(
                     role_id=f"{ahu_id}.fan_power",
@@ -131,7 +128,7 @@ def build_role_map_points(layout: dict, *, topology_id: str) -> list[IoPoint]:
                     equipment_id=ahu_id,
                     unit="W",
                     energyplus_variable="Fan Electric Power",
-                    energyplus_key=f"{prefix} Supply Fan",
+                    energyplus_key=f"{sys}{fan_suffix}",
                 ),
                 IoPoint(
                     role_id=f"{ahu_id}.fan_status",
@@ -149,7 +146,7 @@ def build_role_map_points(layout: dict, *, topology_id: str) -> list[IoPoint]:
                     unit="Pa",
                     binding_kind="synthetic",
                     default_provenance=ValueProvenance.synthetic,
-                    notes="Derived from fan PLR and rated 600 Pa (affinity); not a controlled loop node.",
+                    notes="Derived from fan PLR; not a live pressure sensor.",
                 ),
                 IoPoint(
                     role_id=f"{ahu_id}.oa_damper_position",
@@ -157,61 +154,53 @@ def build_role_map_points(layout: dict, *, topology_id: str) -> list[IoPoint]:
                     equipment_id=ahu_id,
                     unit="fraction",
                     energyplus_variable="Air System Outdoor Air Flow Fraction",
-                    energyplus_key=prefix,
+                    energyplus_key=sys,
                     default_provenance=ValueProvenance.energyplus_report,
                 ),
             ]
         )
-        if any(v.get("reheat") == "hot_water" for v in ahu.get("vavs", [])):
+        if plant and any(v.get("reheat") == "hot_water" for v in ahu.get("vavs", [])):
             points.extend(
                 [
                     IoPoint(
                         role_id="plant.hw_supply_temp",
                         openfdd_role=OFDD["hw_supply_temp"],
-                        equipment_id="HW Loop",
+                        equipment_id=plant.get("hw_loop_equipment_id", "HW Loop"),
                         unit="°C",
                         energyplus_variable="System Node Temperature",
-                        energyplus_key="HW Loop Supply Outlet Node",
+                        energyplus_key=plant["hw_supply_node"],
                     ),
                     IoPoint(
                         role_id="plant.hw_return_temp",
                         openfdd_role=OFDD["return_hw_temp"],
-                        equipment_id="HW Loop",
+                        equipment_id=plant.get("hw_loop_equipment_id", "HW Loop"),
                         unit="°C",
                         energyplus_variable="System Node Temperature",
-                        energyplus_key="HW Loop Supply Inlet Node",
+                        energyplus_key=plant["hw_return_node"],
                     ),
                     IoPoint(
                         role_id="plant.pump_power",
                         openfdd_role=OFDD["pump_power"],
-                        equipment_id="HW Loop",
+                        equipment_id=plant.get("hw_loop_equipment_id", "HW Loop"),
                         unit="W",
                         energyplus_variable="Pump Electric Power",
-                        energyplus_key="HW LOOP SUPPLY PUMP",
-                    ),
-                    IoPoint(
-                        role_id="plant.boiler_status",
-                        openfdd_role=OFDD["boiler_status"],
-                        equipment_id="Gas Boiler",
-                        unit="boolean",
-                        binding_kind="synthetic",
-                        default_provenance=ValueProvenance.synthetic,
-                        notes="Not wired; placeholder derived output.",
+                        energyplus_key=plant["hw_pump_key"],
                     ),
                     IoPoint(
                         role_id="plant.pump_status",
                         openfdd_role=OFDD["pump_status"],
-                        equipment_id="HW Loop",
+                        equipment_id=plant.get("hw_loop_equipment_id", "HW Loop"),
                         unit="boolean",
                         binding_kind="synthetic",
                         default_provenance=ValueProvenance.synthetic,
-                        notes="Not wired; placeholder derived output.",
+                        notes="Synthetic placeholder (not a live actuator test).",
                     ),
                 ]
             )
         for vav in ahu.get("vavs", []):
-            term = _vav_terminal_name(vav["zone"], topology_id)
-            sched = _min_frac_schedule_name(vav["id"])
+            zone = vav["zone"]
+            term = f"{zone}{term_suffix}"
+            sched = f"{sched_prefix}{vav['id'].replace('-', '_')}"
             points.extend(
                 [
                     IoPoint(
@@ -220,7 +209,7 @@ def build_role_map_points(layout: dict, *, topology_id: str) -> list[IoPoint]:
                         equipment_id=vav["id"],
                         unit="°C",
                         energyplus_variable="Zone Mean Air Temperature",
-                        energyplus_key=vav["zone"],
+                        energyplus_key=zone,
                     ),
                     IoPoint(
                         role_id=f"{vav['id']}.airflow",
@@ -228,8 +217,7 @@ def build_role_map_points(layout: dict, *, topology_id: str) -> list[IoPoint]:
                         equipment_id=vav["id"],
                         unit="m³/s",
                         energyplus_variable="System Node Mass Flow Rate",
-                        energyplus_key=f"{vav['zone']} Supply Inlet",
-                        notes="Terminal inlet mass flow converted to volumetric flow.",
+                        energyplus_key=f"{zone}{supply_inlet_suffix}",
                     ),
                     IoPoint(
                         role_id=f"{vav['id']}.min_flow_fraction",
@@ -241,10 +229,8 @@ def build_role_map_points(layout: dict, *, topology_id: str) -> list[IoPoint]:
                         actuator_component="Schedule:Constant",
                         actuator_control="Schedule Value",
                         actuator_key=sched,
-                        notes=(
-                            "Writes the terminal minimum air-flow fraction schedule (0–1). "
-                            "Not a volumetric flow rate setpoint."
-                        ),
+                        idf_terminal_name=term,
+                        notes="Min air-flow fraction schedule (0–1); not volumetric max-flow SP.",
                     ),
                     IoPoint(
                         role_id=f"{vav['id']}.damper_position",
@@ -257,3 +243,11 @@ def build_role_map_points(layout: dict, *, topology_id: str) -> list[IoPoint]:
                 ]
             )
     return points
+
+
+def build_idf_prep_entries(role_map: list[IoPoint]) -> list[dict]:
+    return [
+        {"terminal_name": p.idf_terminal_name, "schedule_name": p.actuator_key}
+        for p in role_map
+        if p.idf_terminal_name and p.actuator_key and p.role_id.endswith(".min_flow_fraction")
+    ]

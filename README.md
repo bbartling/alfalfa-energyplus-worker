@@ -114,9 +114,9 @@ Artifacts land in `models/generated/`:
 
 See `models/generic_office/schema.md` for layout and `design_values.json` key documentation.
 
-## Live co-simulation (ACME office, EnergyPlus 26.1)
+## Live co-simulation (EnergyPlus 26.1)
 
-**What is live:** `sim-device/eplus/cosim_server.py` (also `app.cosim_main:app`) runs **EnergyPlus 26.1** via **pyenergyplus**. Sessions load a **model bundle** from `models/cosim_bundles/<model_id>/` (`bundle.json` + `role_map.json`). `acme_office_cz6a` is the first bundle (packaged VAV + HW reheat, 1 RTU, 36 VAVs). A zone callback **blocks each weather timestep** until `POST …/step`. Default timestep is **60/hour (1 minute)** per bundle. Writable points come from the role map only (OA mass flow, supply fan mass flow, VAV **min flow fraction** schedules — not volumetric max-flow SPs). Outputs carry `provenance`: `energyplus_live`, `energyplus_report`, or `synthetic`.
+**What is live:** `sim-device/eplus/cosim_server.py` (also `app.cosim_main:app`) runs **EnergyPlus 26.1** via **pyenergyplus**. Sessions load a **model bundle** from `models/cosim_bundles/<model_id>/` (`bundle.json`, `energyplus_object_map.json`, `role_map.json`). `acme_office_cz6a` is the first bundled building. A zone callback **blocks each weather timestep** until `POST /v1/sessions/{id}/step`. Timestep defaults to **60/hour (1 minute)**. Step responses use `source` (`energyplus_live`, `energyplus_report`, `synthetic`). See `docs/cosim-http-contract.md`.
 
 **What is not live:** The batch twin calibration path, `develop`’s `/v1/jobs` zip worker, finished CSV/SQLite replay, and Alfalfa are unchanged and are **not** this co-sim. Session prep still runs a **one-time** `energyplus -x` expand+sizing pass; sizing days are **not** client-stepped.
 
@@ -130,13 +130,7 @@ curl -s http://127.0.0.1:8081/healthz | jq .
 
 ### HTTP sketch
 
-Primary sim-device paths (legacy mirrors under `/v1/cosim/…`):
-
-- `POST /eplus/cosim/sessions` — `{"model_id": "acme_office_cz6a"}` (or any listed bundle)
-- `GET /eplus/cosim/sessions/{id}/io` — role map for the session
-- `PUT …/actuators` — e.g. `rtu-1.oa_damper_command` (kg/s), `rtu-1.supply_fan_command` (kg/s), `vav-f1-north-01.min_flow_fraction` (0–1)
-- `POST …/step` — advance **one** held minute; outputs include provenance
-- `DELETE …/sessions/{id}` — stop EnergyPlus
+`POST /v1/sessions` with `{"model_id": "<bundle>"}` · `PUT /v1/sessions/{id}/actuators` · `POST /v1/sessions/{id}/step` · `GET /v1/sessions/{id}/outputs` · `DELETE /v1/sessions/{id}`
 
 Regenerate a bundle role map: `python3 tools/export_cosim_role_map.py acme_office_cz6a`
 

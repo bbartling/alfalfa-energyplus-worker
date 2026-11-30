@@ -14,7 +14,7 @@ from app.cosim.bundle import ModelBundle, list_bundle_ids, load_bundle
 from app.cosim.engine import CosimEngine, LiveStepPacket
 from app.cosim.idf_patch import prepare_cosim_idf
 from app.cosim.role_map import load_role_map
-from app.cosim.schemas import SessionInfo, StepResult
+from app.cosim.schemas import OutputPoint, SessionInfo, StepResult, point_values_to_outputs
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
@@ -34,11 +34,14 @@ class CosimSession:
     engine: CosimEngine
     thread: threading.Thread | None = None
     work_dir: Path = field(default_factory=Path)
+    last_outputs: list[OutputPoint] = field(default_factory=list)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def step(self, actuators: dict[str, float] | None = None, *, timeout_s: float = 900) -> StepResult:
         packet = self.engine.step(actuators, timeout_s=timeout_s)
-        return _packet_to_result(self.session_id, packet, self.bundle.timestep_minutes)
+        result = _packet_to_result(self.session_id, packet, self.bundle.timestep_minutes)
+        self.last_outputs = result.outputs
+        return result
 
     def stop(self) -> None:
         self.engine.stop()
@@ -79,9 +82,9 @@ class SessionManager:
             energyplus_exe=eplus_exe,
             begin_month=begin_month,
             begin_day=begin_day,
+            role_map=catalog,
             timesteps_per_hour=bundle.timesteps_per_hour,
             energyplus_version=bundle.energyplus_version,
-            topology_id=bundle.topology_id,
         )
         version = _energyplus_version(eplus_exe)
         info = SessionInfo(
@@ -151,8 +154,9 @@ def _packet_to_result(session_id: str, packet: LiveStepPacket, timestep_minutes:
         sim_hour=packet.sim_time.get("hour"),
         sim_minute=packet.sim_time.get("minute"),
         warmup=packet.warmup,
-        outputs=packet.outputs,
+        outputs=point_values_to_outputs(packet.outputs),
         meta={
+            "idf_prep": "one_time_energyplus_expand",
             "timestep_minutes": timestep_minutes,
             "mode": "live_pyenergyplus",
             "clock_held": not packet.warmup or packet.step_index >= 0,

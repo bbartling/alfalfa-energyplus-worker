@@ -31,16 +31,20 @@ def _get(url: str) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="http://127.0.0.1:8081")
+    parser.add_argument("--model-id", default="acme_office_cz6a")
     args = parser.parse_args()
     base = args.base.rstrip("/")
     try:
         health = _get(f"{base}/healthz")
         print("health", json.dumps(health, indent=2))
-        session = _post(f"{base}/v1/cosim/sessions", {"model_id": "acme_office_cz6a"})
+        session = _post(f"{base}/v1/sessions", {"model_id": args.model_id})
         sid = session["session_id"]
         print("session", sid)
-        _put(f"{base}/v1/cosim/sessions/{sid}/actuators", {"values": {"rtu-1.oa_damper_command": 0.15}})
-        first = _post(f"{base}/v1/cosim/sessions/{sid}/step")
+        actuators = {
+            "actuators": [{"role_id": "rtu-1.oa_damper_command", "equipment_id": "rtu-1", "value": 0.15}]
+        }
+        _put(f"{base}/v1/sessions/{sid}/actuators", actuators)
+        first = _post(f"{base}/v1/sessions/{sid}/step")
         print(
             "step0",
             first["sim_month"],
@@ -50,13 +54,16 @@ def main() -> None:
             "warmup",
             first["warmup"],
         )
-        _put(f"{base}/v1/cosim/sessions/{sid}/actuators", {"values": {"rtu-1.oa_damper_command": 0.0}})
-        second = _post(f"{base}/v1/cosim/sessions/{sid}/step")
+        _put(
+            f"{base}/v1/sessions/{sid}/actuators",
+            {"actuators": [{"role_id": "rtu-1.oa_damper_command", "equipment_id": "rtu-1", "value": 0.0}]},
+        )
+        second = _post(f"{base}/v1/sessions/{sid}/step")
         print("step1 warmup", second["warmup"])
         for name in ("rtu-1.mat", "rtu-1.rat", "rtu-1.oa_damper_position"):
             match = next((p for p in second["outputs"] if p["role_id"] == name), None)
             if match:
-                print(name, match["value"], match["provenance"])
+                print(name, match["value"], match["source"])
     except urllib.error.HTTPError as exc:
         print(exc.read().decode())
         raise SystemExit(1)

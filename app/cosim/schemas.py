@@ -26,6 +26,7 @@ class IoPoint(BaseModel):
     actuator_component: str | None = None
     actuator_control: str | None = None
     actuator_key: str | None = None
+    idf_terminal_name: str | None = None
     default_provenance: ValueProvenance = ValueProvenance.energyplus_live
     notes: str | None = None
 
@@ -50,8 +51,22 @@ class SessionInfo(BaseModel):
     error: str | None = None
 
 
+class ActuatorItem(BaseModel):
+    role_id: str
+    value: float
+    equipment_id: str | None = None
+
+
 class ActuatorWrite(BaseModel):
-    values: dict[str, float] = Field(default_factory=dict)
+    actuators: list[ActuatorItem] = Field(default_factory=list)
+
+
+class OutputPoint(BaseModel):
+    equipment_id: str | None = None
+    role_id: str
+    value: float | None = None
+    unit: str
+    source: str
 
 
 class PointValue(BaseModel):
@@ -72,5 +87,22 @@ class StepResult(BaseModel):
     sim_hour: int | None = None
     sim_minute: int | None = None
     warmup: bool
-    outputs: list[PointValue]
+    outputs: list[OutputPoint]
     meta: dict[str, Any] = Field(default_factory=dict)
+
+
+def actuators_to_dict(items: list[ActuatorItem]) -> dict[str, float]:
+    return {item.role_id: item.value for item in items}
+
+
+def point_values_to_outputs(points: list[PointValue]) -> list[OutputPoint]:
+    return [
+        OutputPoint(
+            equipment_id=p.equipment_id,
+            role_id=p.role_id,
+            value=p.value,
+            unit=p.unit,
+            source=p.provenance.value,
+        )
+        for p in points
+    ]

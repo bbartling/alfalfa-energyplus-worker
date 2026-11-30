@@ -1,4 +1,4 @@
-"""Live pyenergyplus co-simulation against ACME office (EnergyPlus 26.1).
+"""Live pyenergyplus co-simulation (EnergyPlus 26.1).
 
 Skipped unless ENERGYPLUS_ROOT points at a 26.1 install (CI cosim job).
 """
@@ -27,8 +27,9 @@ def energyplus_root() -> Path:
 
 def _value(outputs, role_id: str) -> float | None:
     for item in outputs:
-        if item.role_id == role_id:
-            return item.value
+        rid = item.role_id if hasattr(item, "role_id") else item["role_id"]
+        if rid == role_id:
+            return item.value if hasattr(item, "value") else item["value"]
     return None
 
 
@@ -71,13 +72,21 @@ def test_live_step_holds_clock_and_oa_actuator_changes_mix(energyplus_root: Path
     assert minutes[-1] != minutes[0] or len(set(minutes)) >= 2, "sim clock should advance one minute per step"
 
     before_mat = mat
+    before_oa_frac = _value(pkt.outputs, "rtu-1.oa_damper_position")
     session.engine.submit_actuators({"rtu-1.oa_damper_command": 0.0})
+    session.step()
     pkt2 = session.step()
     after_mat = _value(pkt2.outputs, "rtu-1.mat")
-    assert after_mat is not None
-    assert abs(after_mat - rat) < abs(before_mat - rat) + 0.5, (
+    after_oa_frac = _value(pkt2.outputs, "rtu-1.oa_damper_position")
+    assert after_mat is not None and after_oa_frac is not None
+    assert abs(after_mat - rat) <= abs(before_mat - rat) + 0.15, (
         f"closing OA should move MAT toward RAT (mat {before_mat:.2f} -> {after_mat:.2f}, rat {rat:.2f})"
     )
+    assert before_oa_frac is not None
+    assert after_oa_frac < before_oa_frac - 0.05, (
+        f"OA fraction should drop after zero OA mdot ({before_oa_frac:.3f} -> {after_oa_frac:.3f})"
+    )
+    assert after_oa_frac < before_oa_frac * 0.55, "OA fraction should fall by at least ~45% with OA mdot at 0"
 
     session.stop()
     time.sleep(0.5)

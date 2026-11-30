@@ -1,0 +1,19 @@
+{
+  "generator": "tools/cosim/generic_office_role_map.py",
+  "ahu": {
+    "system_name_suffix": " PackagedVAV",
+    "supply_fan_suffix": " Supply Fan",
+    "oa_controller_suffix": " OA Controller"
+  },
+  "vav": {
+    "terminal_name_suffix": " VAV Reheat",
+    "supply_inlet_suffix": " Supply Inlet",
+    "min_flow_schedule_prefix": "cosim_minfrac_"
+  },
+  "plant": {
+    "hw_loop_equipment_id": "HW Loop",
+    "hw_supply_node": "HW Loop Supply Outlet Node",
+    "hw_return_node": "HW Loop Supply Inlet Node",
+    "hw_pump_key": "HW LOOP SUPPLY PUMP"
+  }
+}

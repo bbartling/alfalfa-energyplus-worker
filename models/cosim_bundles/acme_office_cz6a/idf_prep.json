@@ -1,0 +1,148 @@
+{
+  "vav_min_flow_schedules": [
+    {
+      "terminal_name": "zone-f1-north-01 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_north_01"
+    },
+    {
+      "terminal_name": "zone-f1-north-02 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_north_02"
+    },
+    {
+      "terminal_name": "zone-f1-north-03 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_north_03"
+    },
+    {
+      "terminal_name": "zone-f1-north-04 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_north_04"
+    },
+    {
+      "terminal_name": "zone-f1-south-01 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_south_01"
+    },
+    {
+      "terminal_name": "zone-f1-south-02 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_south_02"
+    },
+    {
+      "terminal_name": "zone-f1-south-03 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_south_03"
+    },
+    {
+      "terminal_name": "zone-f1-south-04 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_south_04"
+    },
+    {
+      "terminal_name": "zone-f1-east-01 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_east_01"
+    },
+    {
+      "terminal_name": "zone-f1-east-02 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_east_02"
+    },
+    {
+      "terminal_name": "zone-f1-east-03 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_east_03"
+    },
+    {
+      "terminal_name": "zone-f1-west-01 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_west_01"
+    },
+    {
+      "terminal_name": "zone-f1-west-02 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_west_02"
+    },
+    {
+      "terminal_name": "zone-f1-west-03 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_west_03"
+    },
+    {
+      "terminal_name": "zone-f1-core-01 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_core_01"
+    },
+    {
+      "terminal_name": "zone-f1-core-02 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_core_02"
+    },
+    {
+      "terminal_name": "zone-f1-core-03 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_core_03"
+    },
+    {
+      "terminal_name": "zone-f1-core-04 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f1_core_04"
+    },
+    {
+      "terminal_name": "zone-f2-north-01 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_north_01"
+    },
+    {
+      "terminal_name": "zone-f2-north-02 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_north_02"
+    },
+    {
+      "terminal_name": "zone-f2-north-03 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_north_03"
+    },
+    {
+      "terminal_name": "zone-f2-north-04 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_north_04"
+    },
+    {
+      "terminal_name": "zone-f2-south-01 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_south_01"
+    },
+    {
+      "terminal_name": "zone-f2-south-02 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_south_02"
+    },
+    {
+      "terminal_name": "zone-f2-south-03 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_south_03"
+    },
+    {
+      "terminal_name": "zone-f2-south-04 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_south_04"
+    },
+    {
+      "terminal_name": "zone-f2-east-01 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_east_01"
+    },
+    {
+      "terminal_name": "zone-f2-east-02 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_east_02"
+    },
+    {
+      "terminal_name": "zone-f2-east-03 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_east_03"
+    },
+    {
+      "terminal_name": "zone-f2-west-01 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_west_01"
+    },
+    {
+      "terminal_name": "zone-f2-west-02 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_west_02"
+    },
+    {
+      "terminal_name": "zone-f2-west-03 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_west_03"
+    },
+    {
+      "terminal_name": "zone-f2-core-01 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_core_01"
+    },
+    {
+      "terminal_name": "zone-f2-core-02 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_core_02"
+    },
+    {
+      "terminal_name": "zone-f2-core-03 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_core_03"
+    },
+    {
+      "terminal_name": "zone-f2-core-04 VAV Reheat",
+      "schedule_name": "cosim_minfrac_vav_f2_core_04"
+    }
+  ]
+}

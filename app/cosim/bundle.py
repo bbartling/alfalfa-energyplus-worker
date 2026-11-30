@@ -13,10 +13,10 @@ BUNDLES_ROOT = REPO_ROOT / "models" / "cosim_bundles"
 @dataclass(frozen=True)
 class ModelBundle:
     model_id: str
-    topology_id: str
     layout_path: Path
     design_path: Path
     role_map_path: Path
+    object_map_path: Path | None
     timesteps_per_hour: int
     energyplus_version: str
     weather: dict
@@ -40,13 +40,15 @@ def load_bundle(model_id: str) -> ModelBundle:
         raise FileNotFoundError(f"No co-sim bundle at {manifest}")
     data = json.loads(manifest.read_text(encoding="utf-8"))
     role_map_name = data.get("role_map", "role_map.json")
+    obj_name = data.get("energyplus_object_map")
+    object_map_path = (bundle_dir / obj_name).resolve() if obj_name else None
     run_period = data.get("run_period", {})
     return ModelBundle(
         model_id=data.get("model_id", model_id),
-        topology_id=data["topology_id"],
         layout_path=(bundle_dir / data["layout"]).resolve(),
         design_path=(bundle_dir / data["design"]).resolve(),
         role_map_path=(bundle_dir / role_map_name).resolve(),
+        object_map_path=object_map_path,
         timesteps_per_hour=int(data.get("timesteps_per_hour", 60)),
         energyplus_version=str(data.get("energyplus_version", "26.1")),
         weather=dict(data.get("weather", {})),
