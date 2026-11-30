@@ -357,7 +357,10 @@ class CosimEngine:
         values: list[PointValue] = []
         derived_power: dict[str, float] = {}
         derived_plr: dict[str, float] = {}
-        for point in self.catalog:
+        # Synthetic points are derived from the direct ones (plant.total_kw sums the chiller, pump and tower powers),
+        # so read every direct point first; the result keeps the catalog order.
+        ordered = sorted(self.catalog, key=lambda p: p.binding_kind == "synthetic")
+        for point in ordered:
             prov = point.default_provenance
             quality = ValueQuality.valid
             val: float | None = None
@@ -463,7 +466,9 @@ class CosimEngine:
                     transform_note=transform_note,
                 )
             )
-        return values
+        position = {id(p): k for k, p in enumerate(self.catalog)}
+        order = [position[id(p)] for p in ordered]
+        return [v for _, v in sorted(zip(order, values), key=lambda t: t[0])]
 
     def submit_actuators(self, values: dict[str, float | None]) -> None:
         self._pending_actuators.update(values)
