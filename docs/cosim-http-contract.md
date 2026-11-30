@@ -21,7 +21,7 @@ Discover and download bundle maps and the **exact prepared IDF/EPW** a live sess
 | `GET` | `/v1/models` | List co-sim bundles with `sha256` and download links for static bundle files. |
 | `GET` | `/v1/models/{model_id}` | Bundle metadata, run period, weather kind, and `files` (`bundle.json`, `role_map.json`, `energyplus_object_map.json`, `idf_prep.json` when present). |
 | `GET` | `/v1/models/{model_id}/files/{filename}` | Download a whitelisted bundle file (`filename` one of the names above). |
-| `GET` | `/v1/models/{model_id}/idf` | Bundle **base/source IDF** when shipped (`bundle.json` → `idf`, or `prepared.idf` in the bundle dir). |
+| `GET` | `/v1/models/{model_id}/idf` | Bundle **base/source IDF** when shipped (`bundle.json` → `idf`, or `prepared.idf` in the bundle dir). A bundle without one serves the **newest live session's** prepared IDF; 404 when no session of that model is live. |
 | `GET` | `/v1/models/{model_id}/idf?session_id=` | Optional: that session’s **prepared** IDF (`cosim_expanded.idf`); `session_id` must match `model_id`. |
 | `GET` | `/v1/sessions/{session_id}/model` | JSON manifest (NF plugin): `model_id`, `bundle`, `energyplus_version`, `idf_version`, `idf_sha256`, `idf_bytes`, `idf_url` (same bytes as `idf_url`), plus nested `idf` / `epw` / `effective_role_map` / `bundle_files`. |
 | `GET` | `/v1/sessions/{session_id}/model/idf` | Prepared IDF body (`application/x-idf`). |

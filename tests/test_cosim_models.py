@@ -126,6 +126,47 @@ def test_models_idf_requires_matching_session(tmp_path: Path) -> None:
 
 
 def test_models_idf_generic_office_needs_session_or_base() -> None:
-    client = TestClient(app)
-    response = client.get(f"/v1/models/{MODEL_ID}/idf")
+    with patch.object(manager, "latest_for_model", return_value=None):
+        client = TestClient(app)
+        response = client.get(f"/v1/models/{MODEL_ID}/idf")
     assert response.status_code == 404
+
+
+def test_models_idf_without_base_serves_newest_live_session(tmp_path: Path) -> None:
+    idf = tmp_path / "cosim_expanded.idf"
+    idf.write_text("VERSION,\n26.1;\n", encoding="utf-8")
+    mock_session = MagicMock()
+    mock_session.model_id = MODEL_ID
+    mock_session.session_id = "sess-live-3"
+    mock_session.info.energyplus_version = "EnergyPlus, Version 26.1"
+    mock_session.info.idf_path = str(idf)
+    with patch.object(manager, "latest_for_model", return_value=mock_session) as latest:
+        client = TestClient(app)
+        response = client.get(f"/v1/models/{MODEL_ID}/idf")
+    latest.assert_called_once_with(MODEL_ID)
+    assert response.status_code == 200
+    digest = sha256_file(idf)
+    assert response.headers["X-IDF-SHA256"] == digest
+    assert "sess-liv" in response.headers["content-disposition"]
+
+
+def test_models_idf_with_base_ignores_live_sessions() -> None:
+    with patch.object(manager, "latest_for_model") as latest:
+        client = TestClient(app)
+        response = client.get(f"/v1/models/{PLANT_MODEL_ID}/idf")
+    assert response.status_code == 200
+    latest.assert_not_called()
+
+
+def test_session_manager_latest_for_model_is_newest_match() -> None:
+    from app.cosim.sessions import SessionManager
+
+    m = SessionManager.__new__(SessionManager)
+    import threading
+
+    m._lock = threading.Lock()
+    a, b, c = MagicMock(model_id=MODEL_ID), MagicMock(model_id=PLANT_MODEL_ID), MagicMock(model_id=MODEL_ID)
+    m._sessions = {"a": a, "b": b, "c": c}
+    assert m.latest_for_model(MODEL_ID) is c
+    assert m.latest_for_model(PLANT_MODEL_ID) is b
+    assert m.latest_for_model("nope") is None
