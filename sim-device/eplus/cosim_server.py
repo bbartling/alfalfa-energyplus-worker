@@ -10,10 +10,10 @@ from app.cosim.bundle import list_bundle_ids
 from app.cosim.eplus_exec import resolve_energyplus_executable
 from app.cosim.role_map import load_role_map
 from app.cosim.schemas import (
+    CONTRACT_VERSION,
+    DEFAULT_CAPABILITIES,
     ActuatorWrite,
     ActuatorWriteResult,
-    DEFAULT_CAPABILITIES,
-    CONTRACT_VERSION,
     HealthResponse,
     OutputPoint,
     PluginActuatorWrite,
@@ -173,7 +173,6 @@ def session_outputs(session_id: str) -> dict:
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="session not found") from exc
     outputs: list[OutputPoint] = session.last_outputs
-    last = session.last_outputs
     sim_time = None
     if session.info:
         sim_time = None

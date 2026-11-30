@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 import threading
 import uuid
 from dataclasses import dataclass, field
@@ -12,8 +11,8 @@ from pathlib import Path
 
 from app.cosim.binding_resolve import patch_catalog_from_expanded_idf
 from app.cosim.bundle import ModelBundle, load_bundle
-from app.cosim.eplus_exec import resolve_energyplus_executable
 from app.cosim.engine import CosimEngine, LiveStepPacket
+from app.cosim.eplus_exec import resolve_energyplus_executable
 from app.cosim.idf_patch import prepare_cosim_idf
 from app.cosim.role_map import load_role_map
 from app.cosim.schemas import (
@@ -23,11 +22,6 @@ from app.cosim.schemas import (
     StepResult,
     point_values_to_outputs,
 )
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
-from models.generic_office.weather import ensure_madison_tmy3  # noqa: E402
 
 DEFAULT_EPLUS_ROOT = Path(os.getenv("ENERGYPLUS_ROOT", os.path.expanduser("~/EnergyPlus-26-1-0")))
 
@@ -167,6 +161,8 @@ class SessionManager:
 
 
 def _resolve_weather(bundle: ModelBundle, weather_dir: Path) -> Path:
+    from models.generic_office.weather import ensure_madison_tmy3
+
     kind = bundle.weather.get("kind", "madison_tmy3")
     if kind == "madison_tmy3":
         return ensure_madison_tmy3(weather_dir)

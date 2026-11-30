@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
-from app.cosim.schemas import IoPoint, PointValue, ValueProvenance, ValueQuality
+from app.cosim.schemas import (
+    IoPoint,
+    PointValue,
+    StepResult,
+    ValueProvenance,
+    ValueQuality,
+    point_values_to_outputs,
+)
 
 
 def test_command_correlation_fields_present_on_step_result() -> None:
-    from app.cosim.schemas import StepResult, OutputPoint
-
     result = StepResult(
         session_id="x",
         step_index=1,
@@ -38,8 +43,6 @@ def test_missing_output_quality_not_live() -> None:
 
 
 def test_synthetic_duct_static_marked_unsupported() -> None:
-    from app.cosim.schemas import point_values_to_outputs
-
     pv = PointValue(
         role_id="rtu-1.duct_static",
         value=0.0,

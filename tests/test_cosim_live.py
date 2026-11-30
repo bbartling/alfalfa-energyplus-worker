@@ -78,7 +78,6 @@ def test_live_step_holds_clock_and_oa_actuator_changes_mix(energyplus_root: Path
     assert len(minutes) >= 2
     assert minutes[-1] != minutes[0] or len(set(minutes)) >= 2, "sim clock should advance one minute per step"
 
-    before_mat = mat
     before_oa_frac = _value(pkt.outputs, "rtu-1.oa_damper_position")
     session.engine.submit_actuators({"rtu-1.oa_damper_command": 0.0})
     pkt2 = session.step()

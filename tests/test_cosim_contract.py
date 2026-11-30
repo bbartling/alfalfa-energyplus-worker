@@ -5,8 +5,6 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 import pytest
-from fastapi.testclient import TestClient
-
 from app.cosim.schemas import (
     OutputPoint,
     StepResult,
@@ -14,6 +12,7 @@ from app.cosim.schemas import (
     ValueQuality,
 )
 from app.cosim_main import app, manager
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture
