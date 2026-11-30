@@ -1,90 +1,50 @@
 # Co-simulation HTTP contract (bridge client)
 
-The bridge talks to the EnergyPlus co-sim API through `nf_bridge.cosim_client.DocumentedCosimClient`.
-If the live service uses different paths or field names, set `NF_BRIDGE_COSIM_ADAPTER=legacy` and document
-the mapping in `nf_bridge/cosim_adapter.py`, or extend that adapter.
+Mirror of the live server contract in [`docs/cosim-http-contract.md`](../../docs/cosim-http-contract.md). Update both files together.
 
-All bodies are JSON. Units are SI unless noted.
+The bridge talks to EnergyPlus through `nf_bridge.cosim_client` and `nf_bridge/cosim_adapter.py`. Adapters exist because **documented** vs **legacy** shapes differ; the live FastAPI server (PR #18) implements:
+
+- **`PUT`** `/v1/sessions/{session_id}/actuators` with `{ "actuators": […] }` — documented in-repo examples and tests
+- **`POST`** `/v1/sessions/{session_id}/actuators` with `{ "values": […] }` — proven **nf-hvac-functional-test** sim-device client
+
+`DocumentedAdapter.actuators_body()` emits the **plugin** `values` envelope (POST). Clients that target PUT/`actuators` should call the server directly or extend the adapter.
+
+All bodies are JSON. Units are SI unless noted in the bridge YAML.
 
 ## `POST /v1/sessions`
 
-Start or resume a simulation session.
+See canonical doc. Bridge may pass `timestep_minutes` when the server supports it.
 
-**Request**
+## Actuators
 
-```json
-{
-  "model_id": "acme_office_cz6a",
-  "timestep_minutes": 1
-}
-```
+**Plugin shape (default for functional-test sim-device)**
 
-**Response**
-
-```json
-{
-  "session_id": "uuid",
-  "simulation_time": "2024-01-01T00:00:00Z"
-}
-```
-
-## `POST /v1/sessions/{session_id}/actuators`
-
-Write commanded actuator values (Open-FDD role ids).
-
-**Request**
+`POST /v1/sessions/{session_id}/actuators`
 
 ```json
 {
   "values": [
-    {"role_id": "discharge-air-temp-sp", "value": 12.8, "unit": "C"},
-    {"role_id": "supply-airflow-sp", "value": 0.42, "unit": "m3/s"}
+    {"role_id": "rtu-1.oa_damper_command", "value": 0.0, "equipment_id": "rtu-1"}
   ]
 }
 ```
 
-**Response**
+Response: `{ "accepted": 1, "rejected": [] }`
 
-```json
-{"accepted": 2}
-```
+**Documented shape (in-repo cosim client)**
+
+`PUT /v1/sessions/{session_id}/actuators` with `{ "actuators": […] }` — response `{ "session_id", "pending": […] }`.
+
+`role_id` values must match the target server’s `role_map.json`, not necessarily Open-FDD strings in isolation. The bridge YAML maps NF BACnet points ↔ Open-FDD ↔ cosim `role_id`.
 
 ## `POST /v1/sessions/{session_id}/step`
 
-Advance the simulation clock.
+Advance the simulation clock. Optional actuator body on the live server uses the **PUT/actuators** `actuators` array when included on step.
 
-**Request**
+## `GET /v1/sessions/{session_id}/outputs`
 
-```json
-{"minutes": 1}
-```
-
-**Response**
-
-```json
-{
-  "simulation_time": "2024-01-01T00:01:00Z",
-  "completed": true
-}
-```
-
-## `GET /v1/sessions/{session_id}/outputs?roles=...`
-
-Read sensor outputs for one or more comma-separated Open-FDD role ids.
-
-**Response**
-
-```json
-{
-  "values": [
-    {"role_id": "zone-air-temp-sensor", "value": 22.1, "unit": "C"},
-    {"role_id": "supply-air-temp-sensor", "value": 16.2, "unit": "C"}
-  ]
-}
-```
+Read sensor outputs from the last completed step (live server). The plugin reference server may use query `roles=` and a `values` response key — see role naming table in the canonical doc.
 
 ## `DELETE /v1/sessions/{session_id}`
 
-End the session (optional; bridge calls this on shutdown).
-
-**Response:** `204 No Content`
+End the session.

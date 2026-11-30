@@ -128,6 +128,30 @@ docker compose -f compose.yaml -f compose.nf-sibling.yaml --profile nf-bridge co
 pytest tests/test_nf_bridge.py -q
 ```
 
+## Live co-simulation (EnergyPlus 26.1)
+
+**What is live:** `sim-device/eplus/cosim_server.py` (also `app.cosim_main:app`) runs **EnergyPlus 26.1** via **pyenergyplus**. Sessions load a **model bundle** from `models/cosim_bundles/<model_id>/` (`bundle.json`, `energyplus_object_map.json`, `role_map.json`). `acme_office_cz6a` is the first bundled building. A zone callback **blocks each weather timestep** until `POST /v1/sessions/{id}/step`. Timestep defaults to **60/hour (1 minute)**. Step responses use `source` (`energyplus_live`, `energyplus_report`, `synthetic`). See `docs/cosim-http-contract.md`.
+
+**What is not live:** The batch twin calibration path, `develop`’s `/v1/jobs` zip worker, finished CSV/SQLite replay, and Alfalfa are unchanged and are **not** this co-sim. Session prep still runs a **one-time** `energyplus -x` expand+sizing pass; sizing days are **not** client-stepped.
+
+### Run beside another Docker stack (Linux VM / desktop)
+
+```bash
+export EXTERNAL_DOCKER_NETWORK=your_app_network
+docker compose -f compose.cosim.yaml up --build -d
+curl -s http://127.0.0.1:8081/healthz | jq .
+```
+
+### HTTP sketch
+
+`POST /v1/sessions` with `{"model_id": "<bundle>"}` · `PUT` or `POST /v1/sessions/{id}/actuators` · `POST /v1/sessions/{id}/step` · `GET /v1/sessions/{id}/outputs` · `DELETE /v1/sessions/{id}`
+
+Regenerate a bundle role map: `python3 tools/export_cosim_role_map.py acme_office_cz6a`
+
+Example: `python3 examples/cosim_client.py --base http://127.0.0.1:8081`
+
+Evidence artifacts: `tests/fixtures/acme_cosim_*_eplusout_success.txt` and `pytest -m cosim_live` (needs `ENERGYPLUS_ROOT`).
+
 ## Security
 
 The quickstart binds `127.0.0.1:18080` only and runs with `TWIN_ENV=demo`. It does not bind port 80. `TWIN_ENV=prod` refuses to start when the bootstrap key is missing, is `local-demo-key`, or is shorter than 32 characters, and it refuses an open dashboard. API keys are tenant scoped: a key sees only its tenant's sites, jobs, and webhooks. Put your own TLS proxy in front. Alfalfa is not authenticated upstream, so leave it on the internal network.

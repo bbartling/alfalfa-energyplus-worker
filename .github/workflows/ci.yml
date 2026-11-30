@@ -43,3 +43,28 @@ jobs:
         run: pip install -r requirements.txt -r requirements-dev.txt
       - name: Two short EnergyPlus runs
         run: pytest -o addopts='-q -m energyplus'
+
+  cosim-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install EnergyPlus 26.1
+        run: |
+          set -eux
+          VER=26.1.0
+          SHA=6f2e40d102
+          ARCHIVE="EnergyPlus-${VER}-${SHA}-Linux-Ubuntu24.04-x86_64.tar.gz"
+          URL="https://github.com/NatLabRockies/EnergyPlus/releases/download/v${VER}/${ARCHIVE}"
+          curl -fL --retry 4 -o "/tmp/${ARCHIVE}" "$URL"
+          sudo mkdir -p /opt/EnergyPlus-26-1-0
+          sudo tar -xzf "/tmp/${ARCHIVE}" -C /opt/EnergyPlus-26-1-0 --strip-components=1
+      - name: Install Python deps
+        run: pip install -r requirements.txt -r requirements-dev.txt -r requirements-cosim.txt
+      - name: Live co-sim integration test
+        env:
+          ENERGYPLUS_ROOT: /opt/EnergyPlus-26-1-0
+        run: pytest -o addopts='-q -m cosim_live' tests/test_cosim_live.py
