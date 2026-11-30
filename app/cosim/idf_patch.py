@@ -306,7 +306,33 @@ def _wire_coil_availability_schedules(text: str, airloop_name: str) -> str:
     for object_type in _HEATING_COIL_TYPES:
         text = _set_all_coil_availability_schedules(text, object_type, airloop_name, htg_sched)
     text = _wire_coil_system_child_availability(text, airloop_name, dx_sched, htg_sched)
+    token = _ahu_token(airloop_name)
+    text = _retarget_fan_avail_schedules(text, token, dx_sched, _COOLING_COIL_TYPES)
+    text = _retarget_fan_avail_schedules(text, token, htg_sched, _HEATING_COIL_TYPES)
     return text
+
+
+def _retarget_fan_avail_schedules(
+    text: str, ahu_token: str, schedule_name: str, object_types: tuple[str, ...]
+) -> str:
+    """Catch coils still wired to FanAvailSched after ExpandObjects."""
+    for object_type in object_types:
+        pattern = rf"(?is)({re.escape(object_type)},\s*\n\s*([^,;\n]+),[\s\S]*?)(\s*FanAvailSched)\s*,\s*!-\s*Availability Schedule Name"
+        offset = 0
+        for match in list(re.finditer(pattern, text)):
+            coil_name = match.group(2).strip()
+            if ahu_token not in coil_name:
+                continue
+            replacement = match.group(1) + f"\n  {schedule_name},                              !- Availability Schedule Name"
+            start = match.start() + offset
+            end = match.end() + offset
+            text = text[:start] + replacement + text[end:]
+            offset += len(replacement) - (end - start)
+    return text
+
+
+def _ahu_token(airloop_name: str) -> str:
+    return airloop_name.split()[0]
 
 
 def _set_all_coil_availability_schedules(
@@ -316,7 +342,8 @@ def _set_all_coil_availability_schedules(
     offset = 0
     for match in list(re.finditer(pattern, text)):
         coil_name = match.group(2).strip()
-        if name_contains not in coil_name:
+        token = _ahu_token(name_contains)
+        if token not in coil_name and name_contains not in coil_name:
             continue
         replacement = match.group(1) + f"\n  {schedule_name},                              !- Availability Schedule Name"
         start = match.start() + offset

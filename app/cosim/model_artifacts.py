@@ -5,9 +5,9 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-from app.cosim.bundle import BUNDLES_ROOT, ModelBundle, load_bundle, list_bundle_ids
+from app.cosim.bundle import BUNDLES_ROOT, ModelBundle, list_bundle_ids, load_bundle
 from app.cosim.schemas import IoPoint
 
 if TYPE_CHECKING:

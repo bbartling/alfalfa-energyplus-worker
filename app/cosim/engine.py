@@ -85,6 +85,7 @@ class CosimEngine:
     _pending_actuators: dict[str, float | None] = field(default_factory=dict)
     _last_resets: list[str] = field(default_factory=list)
     _binding_errors: list[str] = field(default_factory=list)
+    _step_command_latched: bool = False
 
     def _ensure_api(self) -> None:
         if self._api is not None:

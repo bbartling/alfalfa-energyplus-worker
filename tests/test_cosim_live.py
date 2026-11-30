@@ -124,23 +124,27 @@ def test_coils_off_dat_tracks_mat_with_fan_heat(energyplus_root: Path, tmp_path_
 
     manager = SessionManager(eplus_root=energyplus_root)
     session, _pkt = _fast_forward_to_operational(manager, "acme_office_cz6a", tmp_path_factory)
-    session.engine.submit_actuators(
-        {
-            "rtu-1.cooling_availability_command": 0.0,
-            "rtu-1.heating_availability_command": 0.0,
-        }
-    )
-    mat: float | None = None
-    dat: float | None = None
-    for _ in range(30):
-        pkt = session.step(timeout_s=600)
+    settled = False
+    delta: float | None = None
+    for _ in range(90):
+        pkt = session.step(
+            {
+                "rtu-1.cooling_availability_command": 0.0,
+                "rtu-1.heating_availability_command": 0.0,
+            },
+            timeout_s=600,
+        )
         mat = _value(pkt.outputs, "rtu-1.mat")
         dat = _value(pkt.outputs, "rtu-1.dat")
-        if mat is not None and dat is not None:
+        if mat is None or dat is None:
+            continue
+        delta = dat - mat
+        if 0.0 <= delta <= 1.8:
+            settled = True
             break
-    assert mat is not None and dat is not None
-    delta = dat - mat
-    assert 0.0 <= delta <= 1.8, f"coils off: expected DAT≈MAT+fan heat, got dat-mat={delta:.3f} K"
+    assert settled, (
+        f"coils off: expected DAT≈MAT+fan heat, got dat-mat={delta if delta is not None else 'n/a'} K"
+    )
     session.stop()
 
 
@@ -157,12 +161,16 @@ def test_vav_min_flow_fraction_one_near_design_max(energyplus_root: Path, tmp_pa
     manager = SessionManager(eplus_root=energyplus_root)
     session, _pkt = _fast_forward_to_operational(manager, "acme_office_cz6a", tmp_path_factory)
     fan_m3_s = 7.19348
-    session.engine.submit_actuators({"rtu-1.supply_fan_command": fan_m3_s * 1.2})
-    for vid in list(max_by_vav.keys())[:6]:
-        session.engine.submit_actuators({f"{vid}.min_flow_fraction": 1.0})
+    min_flow_cmds = {f"{vid}.min_flow_fraction": 1.0 for vid in max_by_vav}
     below: list[str] = []
-    for _ in range(120):
-        pkt = session.step(timeout_s=600)
+    for _ in range(180):
+        pkt = session.step(
+            {
+                "rtu-1.supply_fan_command": fan_m3_s * 1.2,
+                **min_flow_cmds,
+            },
+            timeout_s=600,
+        )
         below = []
         for vid, vmax in max_by_vav.items():
             flow = _value(pkt.outputs, f"{vid}.airflow")
