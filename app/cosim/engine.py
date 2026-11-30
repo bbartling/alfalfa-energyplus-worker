@@ -82,6 +82,7 @@ class CosimEngine:
     _actuators_for_timestep: dict[str, float | None] = field(default_factory=dict)
     _current_command_id: str | None = None
     _owned_actuators: set[str] = field(default_factory=set)
+    _owned_actuator_values: dict[str, float] = field(default_factory=dict)
     _pending_actuators: dict[str, float | None] = field(default_factory=dict)
     _last_resets: list[str] = field(default_factory=list)
     _binding_errors: list[str] = field(default_factory=list)
@@ -175,9 +176,11 @@ class CosimEngine:
             return
         self._sync_cosim_moment(state)
         self._ensure_step_command(state)
-        if self._actuators_for_timestep:
+        to_apply = dict(self._owned_actuator_values)
+        to_apply.update(self._actuators_for_timestep)
+        if to_apply:
             self._last_resets = []
-            self._apply_actuators(state, self._actuators_for_timestep)
+            self._apply_actuators(state, to_apply)
 
     def _on_end_zone_timestep(self, state) -> None:  # noqa: ANN001
         api = self._api
@@ -272,11 +275,13 @@ class CosimEngine:
             if value is None:
                 api.exchange.reset_actuator(state, handle)
                 self._owned_actuators.discard(role_id)
+                self._owned_actuator_values.pop(role_id, None)
                 self._last_resets.append(role_id)
                 continue
             magnitude = float(value)
             api.exchange.set_actuator_value(state, handle, magnitude)
             self._owned_actuators.add(role_id)
+            self._owned_actuator_values[role_id] = magnitude
 
     def _release_all(self, state) -> None:  # noqa: ANN001
         api = self._api
@@ -288,6 +293,7 @@ class CosimEngine:
             api.exchange.reset_actuator(state, handle)
             self._last_resets.append(role_id)
         self._owned_actuators.clear()
+        self._owned_actuator_values.clear()
 
     def _read_outputs(self, state) -> list[PointValue]:  # noqa: ANN001
         api = self._api
