@@ -100,6 +100,31 @@ class CosimEngine:
             int(api.exchange.minutes(state)),
         )
 
+    def _sync_cosim_moment(self, state) -> None:  # noqa: ANN001
+        moment = self._sim_moment(state)
+        if moment != self._cosim_moment:
+            self._cosim_moment = moment
+            self._step_command_latched = False
+            self._step_packet_emitted = False
+
+    def _ensure_step_command(self, state) -> None:  # noqa: ANN001
+        if self._step_command_latched:
+            return
+        api = self._api
+        try:
+            cmd = self._cmd_q.get(timeout=3600)
+        except queue.Empty:
+            api.runtime.stop_simulation(state)
+            return
+        if cmd.stop:
+            self._release_all(state)
+            self._stop_requested = True
+            api.runtime.stop_simulation(state)
+            return
+        self._current_command_id = cmd.command_id
+        self._actuators_for_timestep = dict(cmd.actuators)
+        self._step_command_latched = True
+
     def _ensure_api(self) -> None:
         if self._api is not None:
             return
@@ -148,25 +173,8 @@ class CosimEngine:
             return
         if not self._handles_ready.is_set():
             return
-        moment = self._sim_moment(state)
-        if moment != self._cosim_moment:
-            self._cosim_moment = moment
-            self._step_command_latched = False
-            self._step_packet_emitted = False
-        if not self._step_command_latched:
-            try:
-                cmd = self._cmd_q.get(timeout=3600)
-            except queue.Empty:
-                api.runtime.stop_simulation(state)
-                return
-            if cmd.stop:
-                self._release_all(state)
-                self._stop_requested = True
-                api.runtime.stop_simulation(state)
-                return
-            self._current_command_id = cmd.command_id
-            self._actuators_for_timestep = dict(cmd.actuators)
-            self._step_command_latched = True
+        self._sync_cosim_moment(state)
+        self._ensure_step_command(state)
         if self._actuators_for_timestep:
             self._last_resets = []
             self._apply_actuators(state, self._actuators_for_timestep)
@@ -196,6 +204,8 @@ class CosimEngine:
                 return
             self._handles_ready.set()
 
+        self._sync_cosim_moment(state)
+        self._ensure_step_command(state)
         if self._step_packet_emitted:
             return
 
