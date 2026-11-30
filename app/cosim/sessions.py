@@ -10,7 +10,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app.cosim.bundle import ModelBundle, list_bundle_ids, load_bundle
+from app.cosim.bundle import ModelBundle, load_bundle
 from app.cosim.engine import CosimEngine, LiveStepPacket
 from app.cosim.idf_patch import prepare_cosim_idf
 from app.cosim.role_map import load_role_map

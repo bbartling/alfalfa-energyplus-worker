@@ -12,8 +12,8 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tools" / "cosim"))
 
-from app.cosim.bundle import bundle_dir_for, load_bundle
-from app.cosim.role_map import save_role_map
+from app.cosim.bundle import bundle_dir_for, load_bundle  # noqa: E402
+from app.cosim.role_map import save_role_map  # noqa: E402
 from generic_office_role_map import (  # noqa: E402
     build_idf_prep_entries,
     build_role_map_points,
