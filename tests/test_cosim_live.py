@@ -145,6 +145,11 @@ def test_coils_off_dat_tracks_mat_with_fan_heat(energyplus_root: Path, tmp_path_
     assert settled, (
         f"coils off: expected DAT≈MAT+fan heat, got dat-mat={delta if delta is not None else 'n/a'} K"
     )
+    # DAT == MAT also holds with the fan stopped; the recirc / coils-off test needs the fan running.
+    fan_w = _value(pkt.outputs, "rtu-1.fan_power")
+    flow = _value(pkt.outputs, "rtu-1.supply_airflow")
+    assert fan_w is not None and fan_w > 50.0, f"coils off stopped the supply fan (fan_power={fan_w} W)"
+    assert flow is not None and flow > 0.1, f"coils off stopped the supply air (supply_airflow={flow} m3/s)"
     session.stop()
 
 
