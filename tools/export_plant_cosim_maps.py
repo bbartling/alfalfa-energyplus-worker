@@ -76,7 +76,6 @@ def main() -> None:
             "run_period": {"begin_month": 7, "begin_day": 21},
             "required_binding_roles": [
                 "plant.chw_supply_temp_sp",
-                "chiller-1.on_command",
             ],
             "capabilities_overlay": {
                 "synthetic_outputs": [

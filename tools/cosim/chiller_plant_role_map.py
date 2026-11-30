@@ -185,9 +185,10 @@ def _chiller_points(ch: dict, eid: str) -> list[IoPoint]:
             writable=True,
             unit="fraction",
             binding_kind="actuator",
-            actuator_component=ch.get("idf_type") or "Chiller",
-            actuator_control="On",
+            actuator_component="Plant Component Chiller:Electric:ReformulatedEIR",
+            actuator_control="On/Off Supervisory",
             actuator_key=idf_name,
+            notes="EMS-style plant supervisory; 0 forces off, 1 on.",
         ),
     ]
     if chw_out:
@@ -292,6 +293,7 @@ def _tower_points(tw: dict) -> list[IoPoint]:
 def _pump_points(pu: dict) -> list[IoPoint]:
     eid = pu["equipment_id"]
     name = pu["idf_name"]
+    ems_key = pu.get("ems_actuator_key", name.upper())
     return [
         IoPoint(
             role_id=f"{eid}.electric_power",
@@ -315,8 +317,9 @@ def _pump_points(pu: dict) -> list[IoPoint]:
             unit="kg/s",
             binding_kind="actuator",
             actuator_component="Pump",
-            actuator_control="Mass Flow Rate",
-            actuator_key=name,
+            actuator_control="Pump Mass Flow Rate",
+            actuator_key=ems_key,
+            notes="May be missing for intermittent/constant-speed branch pumps.",
         ),
     ]
 

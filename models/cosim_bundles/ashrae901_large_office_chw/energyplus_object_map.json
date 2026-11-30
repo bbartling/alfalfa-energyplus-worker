@@ -32,19 +32,21 @@
       "equipment_id": "coolsys1-chiller1",
       "idf_name": "CoolSys1 Chiller1",
       "idf_type": "Chiller:Electric:ReformulatedEIR",
-      "chw_inlet_node": "CoolSys1 Chiller1 Water Inlet Node",
-      "chw_outlet_node": "CoolSys1 Chiller1 Water Outlet Node",
-      "cw_inlet_node": "",
-      "cw_outlet_node": "5.0000"
+      "chw_inlet_node": "CoolSys1 Pump-CoolSys1 Chiller1Node",
+      "chw_outlet_node": "CoolSys1 Supply Equipment Outlet Node 1",
+      "cw_inlet_node": "CoolSys1 Chiller1 Water Inlet Node",
+      "cw_outlet_node": "CoolSys1 Chiller1 Water Outlet Node",
+      "availability_schedule_cosim": "cosim_avail_coolsys1-chiller1"
     },
     {
       "equipment_id": "coolsys1-chiller2",
       "idf_name": "CoolSys1 Chiller2",
       "idf_type": "Chiller:Electric:ReformulatedEIR",
-      "chw_inlet_node": "CoolSys1 Chiller2 Water Inlet Node",
-      "chw_outlet_node": "CoolSys1 Chiller2 Water Outlet Node",
-      "cw_inlet_node": "",
-      "cw_outlet_node": "5.0000"
+      "chw_inlet_node": "CoolSys1 Pump-CoolSys1 Chiller2Node",
+      "chw_outlet_node": "CoolSys1 Supply Equipment Outlet Node 2",
+      "cw_inlet_node": "CoolSys1 Chiller2 Water Inlet Node",
+      "cw_outlet_node": "CoolSys1 Chiller2 Water Outlet Node",
+      "availability_schedule_cosim": "cosim_avail_coolsys1-chiller2"
     }
   ],
   "towers": [
@@ -67,32 +69,38 @@
     {
       "equipment_id": "coolsys1-chiller1-pump",
       "idf_name": "CoolSys1 Chiller1 Pump",
-      "idf_type": "Pump:ConstantSpeed"
+      "idf_type": "Pump:ConstantSpeed",
+      "ems_actuator_key": "COOLSYS1 CHILLER1 PUMP"
     },
     {
       "equipment_id": "coolsys1-chiller2-pump",
       "idf_name": "CoolSys1 Chiller2 Pump",
-      "idf_type": "Pump:ConstantSpeed"
+      "idf_type": "Pump:ConstantSpeed",
+      "ems_actuator_key": "COOLSYS1 CHILLER2 PUMP"
     },
     {
       "equipment_id": "coolsys1-pump-secondary",
       "idf_name": "CoolSys1 Pump Secondary",
-      "idf_type": "Pump:VariableSpeed"
+      "idf_type": "Pump:VariableSpeed",
+      "ems_actuator_key": "COOLSYS1 PUMP SECONDARY"
     },
     {
       "equipment_id": "heatsys1-pump",
       "idf_name": "HeatSys1 Pump",
-      "idf_type": "Pump:VariableSpeed"
+      "idf_type": "Pump:VariableSpeed",
+      "ems_actuator_key": "HEATSYS1 PUMP"
     },
     {
       "equipment_id": "plant-circ-pump",
       "idf_name": "Plant Circ Pump",
-      "idf_type": "Pump:ConstantSpeed"
+      "idf_type": "Pump:ConstantSpeed",
+      "ems_actuator_key": "PLANT CIRC PUMP"
     },
     {
       "equipment_id": "shwsys1-pump",
       "idf_name": "SHWSys1 Pump",
-      "idf_type": "Pump:ConstantSpeed"
+      "idf_type": "Pump:ConstantSpeed",
+      "ems_actuator_key": "SHWSYS1 PUMP"
     }
   ],
   "air_loops": [
@@ -173,105 +181,105 @@
     {
       "equipment_id": "core-bottom-vav-box-component",
       "idf_name": "Core_bottom VAV Box Component",
-      "zone_name": "Core_bottom VAV Box Component",
+      "zone_name": "Core_bottom",
       "air_inlet_node": "Core_bottom VAV Box Damper Node",
       "damper_outlet_node": "ALWAYS_ON"
     },
     {
       "equipment_id": "core-mid-vav-box-component",
       "idf_name": "Core_mid VAV Box Component",
-      "zone_name": "Core_mid VAV Box Component",
+      "zone_name": "Core_mid",
       "air_inlet_node": "Core_mid VAV Box Damper Node",
       "damper_outlet_node": "ALWAYS_ON"
     },
     {
       "equipment_id": "core-top-vav-box-component",
       "idf_name": "Core_top VAV Box Component",
-      "zone_name": "Core_top VAV Box Component",
+      "zone_name": "Core_top",
       "air_inlet_node": "Core_top VAV Box Damper Node",
       "damper_outlet_node": "ALWAYS_ON"
     },
     {
       "equipment_id": "perimeter-bot-zn-1-vav-box-component",
       "idf_name": "Perimeter_bot_ZN_1 VAV Box Component",
-      "zone_name": "Perimeter_bot_ZN_1 VAV Box Component",
+      "zone_name": "Perimeter_bot_ZN_1",
       "air_inlet_node": "Perimeter_bot_ZN_1 VAV Box Damper Node",
       "damper_outlet_node": "ALWAYS_ON"
     },
     {
       "equipment_id": "perimeter-bot-zn-2-vav-box-component",
       "idf_name": "Perimeter_bot_ZN_2 VAV Box Component",
-      "zone_name": "Perimeter_bot_ZN_2 VAV Box Component",
+      "zone_name": "Perimeter_bot_ZN_2",
       "air_inlet_node": "Perimeter_bot_ZN_2 VAV Box Damper Node",
       "damper_outlet_node": "ALWAYS_ON"
     },
     {
       "equipment_id": "perimeter-bot-zn-3-vav-box-component",
       "idf_name": "Perimeter_bot_ZN_3 VAV Box Component",
-      "zone_name": "Perimeter_bot_ZN_3 VAV Box Component",
+      "zone_name": "Perimeter_bot_ZN_3",
       "air_inlet_node": "Perimeter_bot_ZN_3 VAV Box Damper Node",
       "damper_outlet_node": "ALWAYS_ON"
     },
     {
       "equipment_id": "perimeter-bot-zn-4-vav-box-component",
       "idf_name": "Perimeter_bot_ZN_4 VAV Box Component",
-      "zone_name": "Perimeter_bot_ZN_4 VAV Box Component",
+      "zone_name": "Perimeter_bot_ZN_4",
       "air_inlet_node": "Perimeter_bot_ZN_4 VAV Box Damper Node",
       "damper_outlet_node": "ALWAYS_ON"
     },
     {
       "equipment_id": "perimeter-mid-zn-1-vav-box-component",
       "idf_name": "Perimeter_mid_ZN_1 VAV Box Component",
-      "zone_name": "Perimeter_mid_ZN_1 VAV Box Component",
+      "zone_name": "Perimeter_mid_ZN_1",
       "air_inlet_node": "Perimeter_mid_ZN_1 VAV Box Damper Node",
       "damper_outlet_node": "ALWAYS_ON"
     },
     {
       "equipment_id": "perimeter-mid-zn-2-vav-box-component",
       "idf_name": "Perimeter_mid_ZN_2 VAV Box Component",
-      "zone_name": "Perimeter_mid_ZN_2 VAV Box Component",
+      "zone_name": "Perimeter_mid_ZN_2",
       "air_inlet_node": "Perimeter_mid_ZN_2 VAV Box Damper Node",
       "damper_outlet_node": "ALWAYS_ON"
     },
     {
       "equipment_id": "perimeter-mid-zn-3-vav-box-component",
       "idf_name": "Perimeter_mid_ZN_3 VAV Box Component",
-      "zone_name": "Perimeter_mid_ZN_3 VAV Box Component",
+      "zone_name": "Perimeter_mid_ZN_3",
       "air_inlet_node": "Perimeter_mid_ZN_3 VAV Box Damper Node",
       "damper_outlet_node": "ALWAYS_ON"
     },
     {
       "equipment_id": "perimeter-mid-zn-4-vav-box-component",
       "idf_name": "Perimeter_mid_ZN_4 VAV Box Component",
-      "zone_name": "Perimeter_mid_ZN_4 VAV Box Component",
+      "zone_name": "Perimeter_mid_ZN_4",
       "air_inlet_node": "Perimeter_mid_ZN_4 VAV Box Damper Node",
       "damper_outlet_node": "ALWAYS_ON"
     },
     {
       "equipment_id": "perimeter-top-zn-1-vav-box-component",
       "idf_name": "Perimeter_top_ZN_1 VAV Box Component",
-      "zone_name": "Perimeter_top_ZN_1 VAV Box Component",
+      "zone_name": "Perimeter_top_ZN_1",
       "air_inlet_node": "Perimeter_top_ZN_1 VAV Box Damper Node",
       "damper_outlet_node": "ALWAYS_ON"
     },
     {
       "equipment_id": "perimeter-top-zn-2-vav-box-component",
       "idf_name": "Perimeter_top_ZN_2 VAV Box Component",
-      "zone_name": "Perimeter_top_ZN_2 VAV Box Component",
+      "zone_name": "Perimeter_top_ZN_2",
       "air_inlet_node": "Perimeter_top_ZN_2 VAV Box Damper Node",
       "damper_outlet_node": "ALWAYS_ON"
     },
     {
       "equipment_id": "perimeter-top-zn-3-vav-box-component",
       "idf_name": "Perimeter_top_ZN_3 VAV Box Component",
-      "zone_name": "Perimeter_top_ZN_3 VAV Box Component",
+      "zone_name": "Perimeter_top_ZN_3",
       "air_inlet_node": "Perimeter_top_ZN_3 VAV Box Damper Node",
       "damper_outlet_node": "ALWAYS_ON"
     },
     {
       "equipment_id": "perimeter-top-zn-4-vav-box-component",
       "idf_name": "Perimeter_top_ZN_4 VAV Box Component",
-      "zone_name": "Perimeter_top_ZN_4 VAV Box Component",
+      "zone_name": "Perimeter_top_ZN_4",
       "air_inlet_node": "Perimeter_top_ZN_4 VAV Box Damper Node",
       "damper_outlet_node": "ALWAYS_ON"
     }

@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from pathlib import Path
-
-import json
 
 from app.cosim.idf_version import read_idf_version, transition_idf_to_version
 from app.cosim.schemas import IoPoint

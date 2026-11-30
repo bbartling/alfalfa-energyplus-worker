@@ -95,10 +95,11 @@ def inspect_idf_text(text: str) -> PlantInspectResult:
                 "equipment_id": slug_id(o.name, prefix="chiller", index=idx),
                 "idf_name": o.name,
                 "idf_type": o.object_type,
-                "chw_inlet_node": f[17] if len(f) > 17 else "",
-                "chw_outlet_node": f[18] if len(f) > 18 else "",
-                "cw_inlet_node": f[19] if len(f) > 19 else "",
-                "cw_outlet_node": f[20] if len(f) > 20 else "",
+                "chw_inlet_node": f[15] if len(f) > 15 else "",
+                "chw_outlet_node": f[16] if len(f) > 16 else "",
+                "cw_inlet_node": f[17] if len(f) > 17 else "",
+                "cw_outlet_node": f[18] if len(f) > 18 else "",
+                "availability_schedule_cosim": f"cosim_avail_{slug_id(o.name, prefix='ch', index=idx)}",
             }
         )
 
@@ -131,6 +132,7 @@ def inspect_idf_text(text: str) -> PlantInspectResult:
                 "equipment_id": slug_id(o.name, prefix="pump", index=idx),
                 "idf_name": o.name,
                 "idf_type": o.object_type,
+                "ems_actuator_key": o.name.upper(),
             }
         )
 
@@ -201,8 +203,9 @@ def inspect_idf_text(text: str) -> PlantInspectResult:
     for o in objects:
         if o.object_type.lower() != "zonehvac:airdistributionunit":
             continue
-        if len(o.fields) >= 3:
-            adu_zone[o.fields[2]] = o.fields[1]
+        if len(o.fields) >= 4:
+            term = o.fields[3]
+            adu_zone[term] = o.fields[0].replace(" VAV Box", "").strip()
 
     vav_terminals: list[dict] = []
     for idx, o in enumerate(
@@ -214,7 +217,7 @@ def inspect_idf_text(text: str) -> PlantInspectResult:
     ):
         damper_out = o.fields[1] if len(o.fields) > 1 else ""
         air_in = o.fields[2] if len(o.fields) > 2 else ""
-        zone = adu_zone.get(o.name, o.name)
+        zone = adu_zone.get(o.name, o.name.replace(" VAV Box Component", ""))
         vav_terminals.append(
             {
                 "equipment_id": slug_id(o.name, prefix="vav", index=idx),
@@ -257,7 +260,6 @@ def build_energyplus_object_map(inspection: PlantInspectResult, *, source_meta: 
     chw_loop = _pick_chw_loop(inspection)
     cw_loop = _pick_condenser_loop(inspection)
     chw_sp = _find_loop_setpoint_manager(inspection, chw_loop.get("setpoint_node", ""))
-    cw_sp = _find_loop_setpoint_manager(inspection, cw_loop.get("supply_outlet_node", ""))
 
     return {
         "source": source_meta,

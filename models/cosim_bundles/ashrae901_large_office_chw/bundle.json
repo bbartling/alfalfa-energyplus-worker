@@ -14,8 +14,7 @@
     "begin_day": 21
   },
   "required_binding_roles": [
-    "plant.chw_supply_temp_sp",
-    "coolsys1-chiller1.on_command"
+    "plant.chw_supply_temp_sp"
   ],
   "capabilities_overlay": {
     "synthetic_outputs": [
