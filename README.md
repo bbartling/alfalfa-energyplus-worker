@@ -72,6 +72,86 @@ make alfalfa
 
 Images are pinned to the Alfalfa revision `af3caee`. See [docs/simpler-alternative.md](docs/simpler-alternative.md) for when the single container is enough.
 
+## Generic office EnergyPlus prototype (VAV functional test)
+
+The `models/` tree builds a **parameterized, RDF-driven** two-story VAV office (~9 290 m², Chicago 4A) for HVAC functional-test and FDD prototyping. EnergyPlus **24.2** matches the twin worker image; packaged VAV AHUs are emitted as `HVACTemplate:*` objects and expanded at run time (`energyplus -x`).
+
+**Climate:** ASHRAE **4A**, `USA_IL_Chicago-OHare.Intl.AP.725300_TMY3.epw`.
+
+**Two RTUs (one per floor):** each floor has independent peak loads and ducts; separate air loops mirror common rooftop-unit zoning and keep VAV terminal counts manageable (~5 zones × 2 floors).
+
+### Regenerate from RDF, layout JSON, or defaults
+
+```bash
+# RDF/Turtle → layout JSON → IDF → simulate → artifacts
+export ENERGYPLUS_BIN=/path/to/Energyplus/energyplus
+python3 models/run_generic_office.py --ttl models/sample_building.ttl
+
+# Or explicit layout + design overrides
+python3 models/build_generic_office_vav.py \
+  --layout models/layouts/default_two_story_office.json \
+  --design models/generic_office/design_values.json \
+  -o models/generated/generic_two_story_office_vav.idf
+python3 models/run_generic_office.py --layout models/layouts/default_two_story_office.json
+
+# 1-minute representative week (Jan 6–12) after annual sizing run
+python3 models/run_generic_office.py --layout models/layouts/default_two_story_office.json --timeseries-minute
+```
+
+Artifacts land in `models/generated/`:
+
+| Output | Purpose |
+| --- | --- |
+| `generic_two_story_office_vav.idf` | Reproducible model |
+| `layout.json` | AHU/VAV/zone graph (from TTL when `--ttl` is used) |
+| `design_values.json` | Autosized capacities, fan/pump curves (SI, stable keys) |
+| `sizing_summary.md` | Human-readable sizing summary |
+| `point_list.csv` | BACnet/Haystack/223P role mapping for sim variables |
+| `timeseries_representative_week.csv` | Hourly AHU/VAV catalog points (averaged from zone timestep) |
+| `timeseries_representative_week_1min.csv` | Optional 1-minute week (`--timeseries-minute`) |
+| `timeseries_minute_week.meta.json` | Wall-clock runtime for the minute-week EnergyPlus run |
+| `floor_diagram.md` | Zone / floor sketch |
+
+See `models/generic_office/schema.md` for layout and `design_values.json` key documentation.
+
+## NF sibling bridge (ACME co-simulation)
+
+A separate container under `nf_bridge/` connects a **Normal Framework** station’s existing `nfft-sim.*` local BACnet points to an EnergyPlus **co-simulation HTTP API** without creating or deleting NF points. Intended for a VM/desktop sibling host, not a 1 GB board.
+
+- Config: `nf_bridge/config/acme_office.yaml` (Open-FDD 5.0.22 role ids → `nfft-sim.<equip>.<point>`).
+- Overlay: `compose.nf-sibling.yaml` joins `${NF_EXTERNAL_NETWORK}`; does not change `compose.yaml` services.
+- Defaults: loop off, PATCH off until `NF_BRIDGE_CONFIRM_PATCH=1`; see [nf_bridge/README.md](nf_bridge/README.md).
+
+```bash
+export NF_EXTERNAL_NETWORK=nf_default
+docker compose -f compose.yaml -f compose.nf-sibling.yaml --profile nf-bridge config
+pytest tests/test_nf_bridge.py -q
+```
+
+## Live co-simulation (EnergyPlus 26.1)
+
+**What is live:** `sim-device/eplus/cosim_server.py` (also `app.cosim_main:app`) runs **EnergyPlus 26.1** via **pyenergyplus**. Sessions load a **model bundle** from `models/cosim_bundles/<model_id>/` (`bundle.json`, `energyplus_object_map.json`, `role_map.json`). `acme_office_cz6a` is the first bundled building. A zone callback **blocks each weather timestep** until `POST /v1/sessions/{id}/step`. Timestep defaults to **60/hour (1 minute)**. Step responses use `source` (`energyplus_live`, `energyplus_report`, `synthetic`). See `docs/cosim-http-contract.md`.
+
+**What is not live:** The batch twin calibration path, `develop`’s `/v1/jobs` zip worker, finished CSV/SQLite replay, and Alfalfa are unchanged and are **not** this co-sim. Session prep still runs a **one-time** `energyplus -x` expand+sizing pass; sizing days are **not** client-stepped.
+
+### Run beside another Docker stack (Linux VM / desktop)
+
+```bash
+export EXTERNAL_DOCKER_NETWORK=your_app_network
+docker compose -f compose.cosim.yaml up --build -d
+curl -s http://127.0.0.1:8081/healthz | jq .
+```
+
+### HTTP sketch
+
+`POST /v1/sessions` with `{"model_id": "<bundle>"}` · `PUT` or `POST /v1/sessions/{id}/actuators` · `POST /v1/sessions/{id}/step` · `GET /v1/sessions/{id}/outputs` · `DELETE /v1/sessions/{id}`
+
+Regenerate a bundle role map: `python3 tools/export_cosim_role_map.py acme_office_cz6a`
+
+Example: `python3 examples/cosim_client.py --base http://127.0.0.1:8081`
+
+Evidence artifacts: `tests/fixtures/acme_cosim_*_eplusout_success.txt` and `pytest -m cosim_live` (needs `ENERGYPLUS_ROOT`).
+
 ## Security
 
 The quickstart binds `127.0.0.1:18080` only and runs with `TWIN_ENV=demo`. It does not bind port 80. `TWIN_ENV=prod` refuses to start when the bootstrap key is missing, is `local-demo-key`, or is shorter than 32 characters, and it refuses an open dashboard. API keys are tenant scoped: a key sees only its tenant's sites, jobs, and webhooks. Put your own TLS proxy in front. Alfalfa is not authenticated upstream, so leave it on the internal network.

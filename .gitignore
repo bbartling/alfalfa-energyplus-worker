@@ -5,3 +5,11 @@ __pycache__/
 *.pyc
 
 work/
+models/out/
+models/generated/ep-run/
+models/generated/ep-run-minute-week/
+models/generated/timeseries_representative_week_1min.csv
+models/generated/acme_office_cz6a/ep-*/
+models/generated/acme_office_cz6a/*.idf
+models/generated/functional_test/
+models/out/
