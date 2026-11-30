@@ -8,11 +8,14 @@ from pathlib import Path
 from app.cosim.actuator_validate import validate_actuator_writes
 from app.cosim.bundle import list_bundle_ids
 from app.cosim.eplus_exec import resolve_energyplus_executable
+from app.cosim.bundle import load_bundle
+from app.cosim.idf_version import read_idf_version
 from app.cosim.model_artifacts import (
     describe_bundle,
     describe_session_model,
     effective_role_map_points,
     list_models_payload,
+    resolve_bundle_base_idf,
     resolve_bundle_file,
     session_epw_path,
     session_idf_path,
@@ -94,11 +97,14 @@ def _binary_file_response(
     download_name: str,
     energyplus_version: str | None,
     sha256: str,
+    idf_digest_headers: bool = False,
 ) -> FileResponse:
     headers = {
         "X-Cosim-Sha256": sha256,
         "X-Cosim-Filename": download_name,
     }
+    if idf_digest_headers:
+        headers["X-IDF-SHA256"] = sha256
     if energyplus_version:
         headers["X-EnergyPlus-Version"] = energyplus_version
     return FileResponse(
@@ -149,28 +155,44 @@ def load_bundle_safe_version(model_id: str) -> str | None:
 @app.get("/v1/models/{model_id}/idf")
 def download_model_idf(
     model_id: str,
-    session_id: str = Query(..., description="Live session that materialized this bundle's prepared IDF"),
+    session_id: str | None = Query(
+        None,
+        description="When set, download that session's prepared IDF; otherwise the bundle base/source IDF",
+    ),
 ) -> FileResponse:
-    try:
-        session = manager.get(session_id)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail="session not found") from exc
-    if session.model_id != model_id:
-        raise HTTPException(
-            status_code=404,
-            detail=f"session {session_id!r} is model {session.model_id!r}, not {model_id!r}",
-        )
-    try:
-        path = session_idf_path(session)
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    digest = sha256_file(path)
+    if session_id is not None:
+        try:
+            session = manager.get(session_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="session not found") from exc
+        if session.model_id != model_id:
+            raise HTTPException(
+                status_code=404,
+                detail=f"session {session_id!r} is model {session.model_id!r}, not {model_id!r}",
+            )
+        try:
+            path = session_idf_path(session)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        digest = sha256_file(path)
+        ep_version = session.info.energyplus_version
+        download_name = f"{model_id}-{session_id[:8]}-cosim_expanded.idf"
+    else:
+        try:
+            bundle = load_bundle(model_id)
+            path = resolve_bundle_base_idf(bundle)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        digest = sha256_file(path)
+        ep_version = bundle.energyplus_version
+        download_name = f"{model_id}-{path.name}"
     return _binary_file_response(
         path,
         media_type="application/x-idf",
-        download_name=f"{model_id}-{session_id[:8]}-cosim_expanded.idf",
-        energyplus_version=session.info.energyplus_version,
+        download_name=download_name,
+        energyplus_version=ep_version,
         sha256=digest,
+        idf_digest_headers=True,
     )
 
 
@@ -199,6 +221,7 @@ def download_session_idf(session_id: str) -> FileResponse:
         download_name=f"{session.model_id}-{session_id[:8]}-cosim_expanded.idf",
         energyplus_version=session.info.energyplus_version,
         sha256=digest,
+        idf_digest_headers=True,
     )
 
 

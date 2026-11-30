@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from app.cosim.bundle import BUNDLES_ROOT, ModelBundle, list_bundle_ids, load_bundle
+from app.cosim.idf_version import read_idf_version
 from app.cosim.schemas import IoPoint
 
 if TYPE_CHECKING:
@@ -80,11 +81,14 @@ def describe_bundle(model_id: str) -> dict[str, Any]:
         "weather": dict(bundle.weather),
         "files": files,
         "idf_download": {
-            "note": "Prepared IDF is created per live session (expand, sizing, co-sim patches).",
+            "note": (
+                "Without session_id, serves the bundle base/source IDF when present. "
+                "With session_id, serves that session's prepared cosim_expanded.idf."
+            ),
             "session_model_path": "/v1/sessions/{session_id}/model",
             "session_idf_path": "/v1/sessions/{session_id}/model/idf",
             "models_idf_path": f"/v1/models/{model_id}/idf",
-            "models_idf_requires_session_id": True,
+            "models_idf_has_bundle_base": bundle_has_base_idf(bundle),
         },
     }
 
@@ -92,6 +96,34 @@ def describe_bundle(model_id: str) -> dict[str, Any]:
 def list_models_payload() -> dict[str, Any]:
     models = [describe_bundle(model_id) for model_id in list_bundle_ids()]
     return {"models": models, "bundles_root": str(BUNDLES_ROOT)}
+
+
+def bundle_has_base_idf(bundle: ModelBundle) -> bool:
+    try:
+        resolve_bundle_base_idf(bundle)
+        return True
+    except FileNotFoundError:
+        return False
+
+
+def resolve_bundle_base_idf(bundle: ModelBundle) -> Path:
+    """Static/prepared base IDF shipped with the bundle (not session-expanded)."""
+    candidates: list[Path] = []
+    if bundle.idf_path is not None:
+        candidates.append(bundle.idf_path)
+    candidates.extend(
+        [
+            bundle.bundle_dir / "prepared.idf",
+            bundle.bundle_dir / "base.idf",
+            bundle.bundle_dir / "cosim_base.idf",
+        ]
+    )
+    for path in candidates:
+        if path.is_file():
+            return path
+    raise FileNotFoundError(
+        f"bundle {bundle.model_id!r} has no base IDF; create a live session for the prepared IDF"
+    )
 
 
 def resolve_bundle_file(model_id: str, filename: str) -> Path:
@@ -116,11 +148,21 @@ def describe_session_model(session: CosimSession) -> dict[str, Any]:
     effective_json = json.dumps(effective_role_map, sort_keys=True)
     sid = session.session_id
     mid = session.model_id
+    idf_url = f"/v1/sessions/{sid}/model/idf"
+    ep_version = session.info.energyplus_version or session.bundle.energyplus_version
+    idf_version = read_idf_version(idf_path) if idf_path.is_file() else None
+    idf_sha256 = idf_meta["sha256"] if idf_meta else None
+    idf_bytes = idf_meta["size_bytes"] if idf_meta else None
     return {
         "session_id": sid,
         "model_id": mid,
-        "energyplus_version": session.info.energyplus_version,
+        "bundle": mid,
+        "energyplus_version": ep_version,
         "bundle_energyplus_version": session.bundle.energyplus_version,
+        "idf_version": idf_version,
+        "idf_sha256": idf_sha256,
+        "idf_bytes": idf_bytes,
+        "idf_url": idf_url,
         "idf": {
             **(idf_meta or {}),
             "download_path": f"/v1/sessions/{sid}/model/idf",

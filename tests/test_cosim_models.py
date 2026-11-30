@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -38,6 +39,7 @@ def test_v1_models_route() -> None:
 def test_capabilities_advertises_model_artifacts() -> None:
     client = TestClient(app)
     caps = client.get("/v1/capabilities").json()["capabilities"]
+    assert caps.get("model_download") is True
     assert "model_artifacts" in caps
     assert caps["model_artifacts"]["list_models"] == "GET /v1/models"
 
@@ -74,14 +76,36 @@ def test_session_model_descriptor_and_idf_download(tmp_path: Path) -> None:
         meta = client.get("/v1/sessions/sess-1/model")
         assert meta.status_code == 200
         body = meta.json()
-        assert body["idf"]["sha256"] == sha256_file(idf)
+        digest = sha256_file(idf)
+        assert body["model_id"] == MODEL_ID
+        assert body["bundle"] == MODEL_ID
+        assert body["idf_url"] == "/v1/sessions/sess-1/model/idf"
+        assert body["idf_sha256"] == digest
+        assert body["idf_bytes"] == idf.stat().st_size
+        assert body["idf_version"] == "26.1"
+        assert body["idf"]["sha256"] == digest
         assert body["epw"]["name"] == "weather.epw"
         idf_resp = client.get("/v1/sessions/sess-1/model/idf")
         assert idf_resp.status_code == 200
-        assert idf_resp.headers["X-Cosim-Sha256"] == sha256_file(idf)
+        assert idf_resp.headers["X-Cosim-Sha256"] == digest
+        assert idf_resp.headers["X-IDF-SHA256"] == digest
+        assert idf_resp.headers.get("X-EnergyPlus-Version")
+        assert hashlib.sha256(idf_resp.content).hexdigest() == body["idf_sha256"]
         role_resp = client.get("/v1/sessions/sess-1/model/role_map")
         assert role_resp.status_code == 200
         assert role_resp.json()["point_count"] == 1
+
+
+def test_models_idf_bundle_base_without_session() -> None:
+    client = TestClient(app)
+    bundle = load_bundle(PLANT_MODEL_ID)
+    assert bundle.idf_path is not None
+    expected = sha256_file(bundle.idf_path)
+    response = client.get(f"/v1/models/{PLANT_MODEL_ID}/idf")
+    assert response.status_code == 200
+    assert response.headers["X-Cosim-Sha256"] == expected
+    assert response.headers["X-IDF-SHA256"] == expected
+    assert response.headers.get("X-EnergyPlus-Version") == bundle.energyplus_version
 
 
 def test_models_idf_requires_matching_session(tmp_path: Path) -> None:
@@ -96,4 +120,12 @@ def test_models_idf_requires_matching_session(tmp_path: Path) -> None:
         client = TestClient(app)
         response = client.get(f"/v1/models/{MODEL_ID}/idf", params={"session_id": "sess-2"})
         assert response.status_code == 200
-        assert response.headers["X-Cosim-Sha256"] == sha256_file(idf)
+        digest = sha256_file(idf)
+        assert response.headers["X-Cosim-Sha256"] == digest
+        assert response.headers["X-IDF-SHA256"] == digest
+
+
+def test_models_idf_generic_office_needs_session_or_base() -> None:
+    client = TestClient(app)
+    response = client.get(f"/v1/models/{MODEL_ID}/idf")
+    assert response.status_code == 404
