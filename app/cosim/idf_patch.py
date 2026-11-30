@@ -128,12 +128,27 @@ def prepare_cosim_idf(
 
 
 def _patch_timestep(text: str, steps_per_hour: int) -> str:
+    # Matches the multi-line form and the one-line form (``Timestep,4;``) EnergyPlus examples use.
     return re.sub(
-        r"(?im)^(Timestep,\s*\n\s*)\d+",
+        r"(?im)^(\s*Timestep,\s*)\d+",
         rf"\g<1>{steps_per_hour}",
         text,
         count=1,
     )
+
+
+def _object_spans(text: str, class_name: str) -> list[tuple[int, int]]:
+    """(start, end) offsets of every ``class_name`` object; the end is just past its terminating ``;`` line."""
+    spans: list[tuple[int, int]] = []
+    for match in re.finditer(rf"(?im)^[ \t]*{re.escape(class_name)}\s*,", text):
+        pos = match.start()
+        offset = pos
+        for line in text[pos:].splitlines(keepends=True):
+            offset += len(line)
+            if ";" in line.split("!")[0]:
+                break
+        spans.append((pos, offset))
+    return spans
 
 
 def _patch_run_period(text: str, begin_month: int, begin_day: int) -> str:
@@ -153,12 +168,20 @@ def _patch_run_period(text: str, begin_month: int, begin_day: int) -> str:
         f"  Yes,                                   !- Use Weather File Rain Indicators\n"
         f"  Yes;                                   !- Use Weather File Snow Indicators\n"
     )
-    return re.sub(
-        r"(?im)RunPeriod,\s*\n[\s\S]*?Yes;\s*!-[^\n]*\n",
-        block,
-        text,
-        count=1,
-    )
+    # Replace every RunPeriod with the single co-sim day. Example IDFs often carry several run periods; leaving
+    # the others in makes EnergyPlus continue into them after the co-sim day (the clock jumps to another date).
+    spans = _object_spans(text, "RunPeriod")
+    if not spans:
+        return text.rstrip() + "\n\n" + block
+    out = []
+    last = 0
+    for i, (start, end) in enumerate(spans):
+        out.append(text[last:start])
+        if i == 0:
+            out.append(block)
+        last = end
+    out.append(text[last:])
+    return "".join(out)
 
 
 def _append_output_requests(text: str, *, plant: bool) -> str:

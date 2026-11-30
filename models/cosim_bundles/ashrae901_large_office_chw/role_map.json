@@ -469,7 +469,7 @@
       "role_id": "towerwatersys-cooltower-1.fan_command",
       "openfdd_role": null,
       "equipment_id": "towerwatersys-cooltower-1",
-      "writable": true,
+      "writable": false,
       "unit": "fraction",
       "binding_kind": "actuator",
       "energyplus_variable": null,
@@ -479,7 +479,7 @@
       "actuator_key": "TowerWaterSys CoolTower 1",
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Not writable: EnergyPlus 26 exposes no fan speed actuator on CoolingTower:VariableSpeed (only Plant Component On/Off Supervisory). Kept for the role catalog; writes are rejected."
     },
     {
       "role_id": "towerwatersys-cooltower-1.leaving_temp",
@@ -533,7 +533,7 @@
       "role_id": "towerwatersys-cooltower-2.fan_command",
       "openfdd_role": null,
       "equipment_id": "towerwatersys-cooltower-2",
-      "writable": true,
+      "writable": false,
       "unit": "fraction",
       "binding_kind": "actuator",
       "energyplus_variable": null,
@@ -543,7 +543,7 @@
       "actuator_key": "TowerWaterSys CoolTower 2",
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": null
+      "notes": "Not writable: EnergyPlus 26 exposes no fan speed actuator on CoolingTower:VariableSpeed (only Plant Component On/Off Supervisory). Kept for the role catalog; writes are rejected."
     },
     {
       "role_id": "towerwatersys-cooltower-2.leaving_temp",
