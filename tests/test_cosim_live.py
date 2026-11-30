@@ -54,7 +54,7 @@ def test_live_step_holds_clock_and_oa_actuator_changes_mix(energyplus_root: Path
     mat: float | None = None
     rat: float | None = None
     live_err = session.work_dir / "live-run" / "eplusout.err"
-    for _ in range(240):
+    for _ in range(17000):
         pkt = session.step(timeout_s=1200)
         minutes.append(pkt.sim_minute or 0)
         if live_err.is_file():
@@ -64,29 +64,39 @@ def test_live_step_holds_clock_and_oa_actuator_changes_mix(energyplus_root: Path
                     break
         mat = _value(pkt.outputs, "rtu-1.mat")
         rat = _value(pkt.outputs, "rtu-1.rat")
-        if mat is not None and rat is not None and not pkt.warmup:
+        if (
+            mat is not None
+            and rat is not None
+            and not pkt.warmup
+            and pkt.sim_month == 7
+            and pkt.sim_day == 21
+            and (pkt.sim_hour or 0) >= 13
+        ):
             break
 
     assert mat is not None and rat is not None, "expected rtu-1 MAT/RAT after warmup"
     assert len(minutes) >= 2
     assert minutes[-1] != minutes[0] or len(set(minutes)) >= 2, "sim clock should advance one minute per step"
 
-    before_mat = mat
     before_oa_frac = _value(pkt.outputs, "rtu-1.oa_damper_position")
     session.engine.submit_actuators({"rtu-1.oa_damper_command": 0.0})
-    session.step()
     pkt2 = session.step()
     after_mat = _value(pkt2.outputs, "rtu-1.mat")
+    after_rat = _value(pkt2.outputs, "rtu-1.rat")
     after_oa_frac = _value(pkt2.outputs, "rtu-1.oa_damper_position")
-    assert after_mat is not None and after_oa_frac is not None
-    assert abs(after_mat - rat) <= abs(before_mat - rat) + 0.15, (
-        f"closing OA should move MAT toward RAT (mat {before_mat:.2f} -> {after_mat:.2f}, rat {rat:.2f})"
+    assert after_mat is not None and after_rat is not None and after_oa_frac is not None
+    assert pkt2.commands_applied.get("rtu-1.oa_damper_command") == 0.0
+    assert abs(after_mat - after_rat) <= 0.2, (
+        f"with OA held at 0 kg/s, MAT should track RAT (mat {after_mat:.2f}, rat {after_rat:.2f})"
     )
     assert before_oa_frac is not None
     assert after_oa_frac < before_oa_frac - 0.05, (
         f"OA fraction should drop after zero OA mdot ({before_oa_frac:.3f} -> {after_oa_frac:.3f})"
     )
     assert after_oa_frac < before_oa_frac * 0.55, "OA fraction should fall by at least ~45% with OA mdot at 0"
+
+    null_release = session.step({"rtu-1.oa_damper_command": None})
+    assert "rtu-1.oa_damper_command" in null_release.actuator_resets_acknowledged
 
     session.stop()
     time.sleep(0.5)

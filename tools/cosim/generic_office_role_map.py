@@ -115,6 +115,34 @@ def build_role_map_points(layout: dict, object_map: dict) -> list[IoPoint]:
                     actuator_key=f"{sys}{fan_suffix}",
                 ),
                 IoPoint(
+                    role_id=f"{ahu_id}.cooling_availability_command",
+                    openfdd_role="cooling_coil_availability_command",
+                    equipment_id=ahu_id,
+                    writable=True,
+                    unit="fraction",
+                    binding_kind="actuator",
+                    actuator_component="Schedule:Constant",
+                    actuator_control="Schedule Value",
+                    actuator_key=object_map.get("ahu", {}).get(
+                        "cooling_availability_schedule", "cosim_dx_cooling_avail"
+                    ),
+                    notes="0 disables DX cooling while supply fan may remain available.",
+                ),
+                IoPoint(
+                    role_id=f"{ahu_id}.heating_availability_command",
+                    openfdd_role="heating_coil_availability_command",
+                    equipment_id=ahu_id,
+                    writable=True,
+                    unit="fraction",
+                    binding_kind="actuator",
+                    actuator_component="Schedule:Constant",
+                    actuator_control="Schedule Value",
+                    actuator_key=object_map.get("ahu", {}).get(
+                        "heating_availability_schedule", "cosim_fuel_heating_avail"
+                    ),
+                    notes="0 disables fuel heating while supply fan may remain available.",
+                ),
+                IoPoint(
                     role_id=f"{ahu_id}.fan_speed",
                     openfdd_role=OFDD["supply_fan_speed_command"],
                     equipment_id=ahu_id,
@@ -239,6 +267,7 @@ def build_role_map_points(layout: dict, object_map: dict) -> list[IoPoint]:
                         unit="fraction",
                         energyplus_variable="Air Terminal Damper Position",
                         energyplus_key=term,
+                        notes="May be missing at runtime for VAV:Reheat; quality=missing when not generated.",
                     ),
                 ]
             )

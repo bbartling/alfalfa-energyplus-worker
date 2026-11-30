@@ -3,7 +3,9 @@
   "ahu": {
     "system_name_suffix": " PackagedVAV",
     "supply_fan_suffix": " Supply Fan",
-    "oa_controller_suffix": " OA Controller"
+    "oa_controller_suffix": " OA Controller",
+    "cooling_availability_schedule": "cosim_dx_cooling_avail",
+    "heating_availability_schedule": "cosim_fuel_heating_avail"
   },
   "vav": {
     "terminal_name_suffix": " VAV Reheat",
@@ -12,8 +14,8 @@
   },
   "plant": {
     "hw_loop_equipment_id": "HW Loop",
-    "hw_supply_node": "HW Loop Supply Outlet Node",
-    "hw_return_node": "HW Loop Supply Inlet Node",
-    "hw_pump_key": "HW LOOP SUPPLY PUMP"
+    "hw_supply_node": "HW Loop Hot Water Loop Supply Outlet Node",
+    "hw_return_node": "HW Loop Hot Water Loop Supply Inlet Node",
+    "hw_pump_key": "HW Loop HW Supply Pump"
   }
 }

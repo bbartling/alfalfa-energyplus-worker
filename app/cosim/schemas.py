@@ -12,6 +12,14 @@ class ValueProvenance(str, Enum):
     energyplus_live = "energyplus_live"
     energyplus_report = "energyplus_report"
     synthetic = "synthetic"
+    missing = "missing"
+
+
+class ValueQuality(str, Enum):
+    valid = "valid"
+    missing = "missing"
+    invalid = "invalid"
+    unsupported = "unsupported"
 
 
 class IoPoint(BaseModel):
@@ -38,6 +46,10 @@ class SessionCreate(BaseModel):
     )
     begin_month: int | None = None
     begin_day: int | None = None
+    timestep_minutes: int | None = Field(
+        default=None,
+        description="Requested client timestep (informational; must match bundle for live runs).",
+    )
 
 
 class SessionInfo(BaseModel):
@@ -49,11 +61,20 @@ class SessionInfo(BaseModel):
     timestep_minutes: int = 1
     mode: str = "live_pyenergyplus"
     error: str | None = None
+    engine: str = "energyplus"
+    warmup_typical_steps: int | None = Field(
+        default=None,
+        description="Approximate zone steps before weather run period at default fast-forward.",
+    )
+    capabilities: dict[str, Any] = Field(default_factory=dict)
 
 
 class ActuatorItem(BaseModel):
     role_id: str
-    value: float
+    value: float | None = Field(
+        default=None,
+        description="Null releases the actuator (EnergyPlus reset_actuator).",
+    )
     equipment_id: str | None = None
 
 
@@ -65,7 +86,7 @@ class PluginActuatorItem(BaseModel):
     """nf-hvac-functional-test sim-device POST /actuators body item."""
 
     role_id: str
-    value: float
+    value: float | None = Field(default=None, description="Null releases the actuator.")
     equipment_id: str | None = None
     unit: str | None = None
 
@@ -74,12 +95,26 @@ class PluginActuatorWrite(BaseModel):
     values: list[PluginActuatorItem] = Field(default_factory=list)
 
 
+class ActuatorReject(BaseModel):
+    role_id: str
+    reason: str
+
+
+class ActuatorWriteResult(BaseModel):
+    accepted: int = 0
+    rejected: list[ActuatorReject] = Field(default_factory=list)
+    pending: list[str] = Field(default_factory=list)
+    session_id: str | None = None
+
+
 class OutputPoint(BaseModel):
     equipment_id: str | None = None
     role_id: str
     value: float | None = None
     unit: str
     source: str
+    quality: str = ValueQuality.valid.value
+    transform_note: str | None = None
 
 
 class PointValue(BaseModel):
@@ -87,8 +122,10 @@ class PointValue(BaseModel):
     value: float | None
     unit: str
     provenance: ValueProvenance
+    quality: ValueQuality = ValueQuality.valid
     openfdd_role: str | None = None
     equipment_id: str | None = None
+    transform_note: str | None = None
 
 
 class StepResult(BaseModel):
@@ -102,13 +139,30 @@ class StepResult(BaseModel):
     warmup: bool
     outputs: list[OutputPoint]
     meta: dict[str, Any] = Field(default_factory=dict)
+    command_id: str | None = None
+    request_command_id: str | None = None
+    commands_applied: dict[str, float | None] = Field(default_factory=dict)
+    applied_at_step_index: int | None = None
+    completed_at_step_index: int | None = None
+    actuator_resets_acknowledged: list[str] = Field(default_factory=list)
+    simulation_time: str | None = None
 
 
-def actuators_to_dict(items: list[ActuatorItem]) -> dict[str, float]:
+class HealthResponse(BaseModel):
+    ok: bool
+    contract_version: str = "cosim-http/1.0"
+    energyplus_root: str
+    mode: str
+    engine: str = "energyplus"
+    bundles: list[str]
+    capabilities: dict[str, Any] = Field(default_factory=dict)
+
+
+def actuators_to_dict(items: list[ActuatorItem]) -> dict[str, float | None]:
     return {item.role_id: item.value for item in items}
 
 
-def values_to_dict(items: list[PluginActuatorItem]) -> dict[str, float]:
+def values_to_dict(items: list[PluginActuatorItem]) -> dict[str, float | None]:
     return {item.role_id: item.value for item in items}
 
 
@@ -120,6 +174,22 @@ def point_values_to_outputs(points: list[PointValue]) -> list[OutputPoint]:
             value=p.value,
             unit=p.unit,
             source=p.provenance.value,
+            quality=p.quality.value,
+            transform_note=p.transform_note,
         )
         for p in points
     ]
+
+
+CONTRACT_VERSION = "cosim-http/1.0"
+
+DEFAULT_CAPABILITIES: dict[str, Any] = {
+    "contract_version": CONTRACT_VERSION,
+    "supports_null_release": True,
+    "supports_command_correlation": True,
+    "synthetic_outputs": ["rtu-1.duct_static", "rtu-1.fan_status", "plant.pump_status"],
+    "unsupported_certification": ["duct_static_from_setpoint", "fan_headroom_from_setpoint"],
+    "vav_max_flow_strategy": "scheduled_minimum_air_flow_fraction_to_terminal_maximum",
+    "oa_recirc_strategy": "outdoor_air_controller_mass_flow_override",
+    "coil_off_strategy": "availability_schedule_override",
+}

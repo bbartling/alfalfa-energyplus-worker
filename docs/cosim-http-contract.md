@@ -1,12 +1,16 @@
 # EnergyPlus live co-simulation HTTP contract
 
+Contract id: **`cosim-http/1.0`** (see `GET /v1/health` → `contract_version`).
+
 Canonical server: `sim-device/eplus/cosim_server.py` (`app.cosim_main:app`). A mirror for NF bridge clients lives in `nf_bridge/docs/cosim-http-contract.md` (PR #17); keep both in sync when the contract changes.
 
 Implementations MUST use these paths only (no parallel `/v1/cosim/…` API).
 
 ## Health
 
-`GET /health` or `GET /healthz` — service OK and listed `bundles`.
+`GET /health`, `GET /healthz`, or **`GET /v1/health`** — service OK, `engine: energyplus`, `contract_version`, listed `bundles`, and `capabilities` (null release, correlation fields, declared unsupported/synthetic outputs).
+
+`GET /v1/capabilities` — capability discovery only.
 
 ## Sessions
 
@@ -18,7 +22,9 @@ Implementations MUST use these paths only (no parallel `/v1/cosim/…` API).
 { "model_id": "<bundle_id>", "begin_month": 7, "begin_day": 21 }
 ```
 
-`201` → `{ "session_id", "model_id", "status", "timestep_minutes", … }`
+`201` → `{ "session_id", "model_id", "status", "timestep_minutes", "engine", "capabilities", "warmup_typical_steps", … }`
+
+Session create may exceed 120s wall clock: one-time IDF build, official `IDFVersionUpdater` transitions (when needed), ExpandObjects sizing, then live startup. Clients should treat `warmup_typical_steps` (~15840 zone steps to run-period noon) as documented fast-forward cost, not a hidden timeout failure.
 
 ### Step (release one held timestep)
 
@@ -42,7 +48,11 @@ Optional body: same shape as **documented** actuators (`actuators` array), appli
 }
 ```
 
-`source` is one of: `energyplus_live`, `energyplus_report`, `synthetic`.
+`source` is one of: `energyplus_live`, `energyplus_report`, `synthetic`, `missing`.
+
+`quality` is one of: `valid`, `missing`, `invalid`, `unsupported`. Null/unresolved variables MUST NOT use `source: energyplus_live`.
+
+Step responses include command correlation: `command_id` (observation command), `request_command_id` (client step token), `commands_applied`, `applied_at_step_index`, `completed_at_step_index`, `actuator_resets_acknowledged`, and `simulation_time` (`MM-DDTHH:MM`).
 
 ### Actuators (two bodies — do not conflate)
 
@@ -78,6 +88,12 @@ This server accepts **both** shapes. They are not interchangeable JSON; clients 
 
 Queued values apply at the next `step` (or on the same request if actuators are included in the step body).
 
+**Null release:** `value: null` calls EnergyPlus `reset_actuator` for that `role_id` (do not write defaults).
+
+**Unknown `role_id`:** HTTP **422** with `rejected` entries (`unknown_role_id`); commands are not silently accepted.
+
+**Partial unknown batch:** entire write is rejected with 422 (no silent drop of unknown ids).
+
 `role_id` in both envelopes refers to **this server’s bundle `role_map.json` ids** (e.g. `rtu-1.oa_damper_command`), not necessarily the Open-FDD command name strings the plugin uses internally when talking to its own reference server. The bridge (`nf_bridge/cosim_adapter.py`) translates station/Open-FDD names to the live API shape.
 
 ### Outputs (last completed step)
@@ -86,7 +102,7 @@ Queued values apply at the next `step` (or on the same request if actuators are 
 
 ### Stop
 
-`DELETE /v1/sessions/{session_id}`
+`DELETE /v1/sessions/{session_id}` → **204** (releases owned actuators, then stops). Legacy JSON body available at `DELETE .../legacy-json` for older clients.
 
 ## Role / naming differences (not unified)
 

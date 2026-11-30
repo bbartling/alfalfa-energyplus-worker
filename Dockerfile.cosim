@@ -14,7 +14,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PORT=8081
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl python3 python3-pip python3-venv \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates curl python3 python3-pip python3-venv \
+        libx11-6 libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
 RUN set -eux; \
@@ -30,9 +32,12 @@ RUN set -eux; \
     "${ENERGYPLUS_EXE}" --version
 
 WORKDIR /app
-ENV PYTHONPATH="/app:${ENERGYPLUS_ROOT}"
+ENV PYTHONPATH="/app:${ENERGYPLUS_ROOT}" \
+    PATH="/app/venv/bin:${PATH}" \
+    VIRTUAL_ENV=/app/venv
 COPY requirements.txt requirements-cosim.txt ./
-RUN pip3 install --no-cache-dir -r requirements.txt -r requirements-cosim.txt
+RUN python3 -m venv /app/venv \
+    && /app/venv/bin/pip install --no-cache-dir -r requirements.txt -r requirements-cosim.txt
 COPY app app
 COPY models models
 COPY sim-device sim-device
