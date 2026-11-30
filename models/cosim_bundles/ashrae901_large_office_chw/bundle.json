@@ -1,0 +1,31 @@
+{
+  "model_id": "ashrae901_large_office_chw",
+  "bundle_kind": "energyplus_example",
+  "idf": "source/ASHRAE901_OfficeLarge_STD2019_Denver.idf",
+  "role_map": "role_map.json",
+  "energyplus_object_map": "energyplus_object_map.json",
+  "energyplus_version": "26.1",
+  "timesteps_per_hour": 60,
+  "weather": {
+    "kind": "denver_intl_tmy3"
+  },
+  "run_period": {
+    "begin_month": 7,
+    "begin_day": 21
+  },
+  "required_binding_roles": [
+    "plant.chw_supply_temp_sp",
+    "coolsys1-chiller1.on_command"
+  ],
+  "capabilities_overlay": {
+    "synthetic_outputs": [
+      "plant.chw_differential_pressure",
+      "plant.total_kw",
+      "plant.total_tons"
+    ],
+    "unsupported_certification": [
+      "chw_differential_pressure",
+      "tower_approach_from_sp"
+    ]
+  }
+}

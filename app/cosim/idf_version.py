@@ -12,7 +12,7 @@ from app.cosim.eplus_exec import resolve_idf_version_updater
 
 def read_idf_version(idf_path: Path) -> str | None:
     text = idf_path.read_text(encoding="utf-8", errors="replace")
-    match = re.search(r"(?im)^Version,\s*\n\s*([0-9.]+)", text)
+    match = re.search(r"(?im)^\s*Version,\s*(?:\n\s*)?([0-9.]+)", text)
     return match.group(1).strip() if match else None
 
 

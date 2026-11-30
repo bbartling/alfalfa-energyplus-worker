@@ -1,0 +1,279 @@
+{
+  "source": {
+    "energyplus_example": "ASHRAE901_OfficeLarge_STD2019_Denver.idf",
+    "energyplus_version_shipped": "26.1",
+    "license": "EnergyPlus BSD-3-Clause",
+    "idf_in_bundle": "source/ASHRAE901_OfficeLarge_STD2019_Denver.idf"
+  },
+  "equipment_counts": {
+    "chillers": 2,
+    "towers": 2,
+    "pumps": 6,
+    "plant_loops": 5,
+    "condenser_loops": 1,
+    "air_loops": 8,
+    "vav_terminals": 15
+  },
+  "chilled_water_plant": {
+    "loop_name": "CoolSys1_Supply",
+    "supply_outlet_node": "CoolSys1 Supply Outlet Node",
+    "demand_return_node": "CoolSys1 Supply Demand Side Outlet Pipe Outlet Node",
+    "setpoint_manager_name": "CoolSys1 Loop Setpoint Manager",
+    "legacy_schedule_name": "CW-Loop-Temp-Schedule",
+    "cosim_chw_supply_sp_schedule": "cosim_chw_supply_sp",
+    "cosim_cw_supply_sp_schedule": "cosim_cw_supply_sp"
+  },
+  "condenser_plant": {
+    "loop_name": "TowerWaterSys",
+    "supply_outlet_node": "TowerWaterSys Supply Outlet Node"
+  },
+  "chillers": [
+    {
+      "equipment_id": "coolsys1-chiller1",
+      "idf_name": "CoolSys1 Chiller1",
+      "idf_type": "Chiller:Electric:ReformulatedEIR",
+      "chw_inlet_node": "CoolSys1 Chiller1 Water Inlet Node",
+      "chw_outlet_node": "CoolSys1 Chiller1 Water Outlet Node",
+      "cw_inlet_node": "",
+      "cw_outlet_node": "5.0000"
+    },
+    {
+      "equipment_id": "coolsys1-chiller2",
+      "idf_name": "CoolSys1 Chiller2",
+      "idf_type": "Chiller:Electric:ReformulatedEIR",
+      "chw_inlet_node": "CoolSys1 Chiller2 Water Inlet Node",
+      "chw_outlet_node": "CoolSys1 Chiller2 Water Outlet Node",
+      "cw_inlet_node": "",
+      "cw_outlet_node": "5.0000"
+    }
+  ],
+  "towers": [
+    {
+      "equipment_id": "towerwatersys-cooltower-1",
+      "idf_name": "TowerWaterSys CoolTower 1",
+      "idf_type": "CoolingTower:VariableSpeed",
+      "inlet_node": "TowerWaterSys Pump-TowerWaterSys CoolTower1Node",
+      "outlet_node": "TowerWaterSys Supply Equipment Outlet Node 1"
+    },
+    {
+      "equipment_id": "towerwatersys-cooltower-2",
+      "idf_name": "TowerWaterSys CoolTower 2",
+      "idf_type": "CoolingTower:VariableSpeed",
+      "inlet_node": "TowerWaterSys Pump-TowerWaterSys CoolTower2Node",
+      "outlet_node": "TowerWaterSys Supply Equipment Outlet Node 2"
+    }
+  ],
+  "pumps": [
+    {
+      "equipment_id": "coolsys1-chiller1-pump",
+      "idf_name": "CoolSys1 Chiller1 Pump",
+      "idf_type": "Pump:ConstantSpeed"
+    },
+    {
+      "equipment_id": "coolsys1-chiller2-pump",
+      "idf_name": "CoolSys1 Chiller2 Pump",
+      "idf_type": "Pump:ConstantSpeed"
+    },
+    {
+      "equipment_id": "coolsys1-pump-secondary",
+      "idf_name": "CoolSys1 Pump Secondary",
+      "idf_type": "Pump:VariableSpeed"
+    },
+    {
+      "equipment_id": "heatsys1-pump",
+      "idf_name": "HeatSys1 Pump",
+      "idf_type": "Pump:VariableSpeed"
+    },
+    {
+      "equipment_id": "plant-circ-pump",
+      "idf_name": "Plant Circ Pump",
+      "idf_type": "Pump:ConstantSpeed"
+    },
+    {
+      "equipment_id": "shwsys1-pump",
+      "idf_name": "SHWSys1 Pump",
+      "idf_type": "Pump:ConstantSpeed"
+    }
+  ],
+  "air_loops": [
+    {
+      "equipment_id": "airloop-datacenter-basement",
+      "idf_name": "AirLoop DataCenter Basement",
+      "supply_outlet_node": "AirLoop DataCenter Basement Supply Air Outlet",
+      "return_air_node": "AirLoop DataCenter Basement Return Air Inlet",
+      "mixed_air_node": "DataCenter Basement Mixed Air Outlet",
+      "oa_controller_name": "AirLoop DataCenter Basement OA Controller",
+      "supply_fan_name": "AirLoop DataCenter Basement Supply Fan"
+    },
+    {
+      "equipment_id": "airloop-datacenter-bot",
+      "idf_name": "AirLoop DataCenter bot",
+      "supply_outlet_node": "AirLoop DataCenter bot Supply Air Outlet",
+      "return_air_node": "AirLoop DataCenter bot Return Air Inlet",
+      "mixed_air_node": "DataCenter bot Mixed Air Outlet",
+      "oa_controller_name": "AirLoop DataCenter bot OA Controller",
+      "supply_fan_name": "AirLoop DataCenter bot Supply Fan"
+    },
+    {
+      "equipment_id": "airloop-datacenter-mid",
+      "idf_name": "AirLoop DataCenter mid",
+      "supply_outlet_node": "AirLoop DataCenter mid Supply Air Outlet",
+      "return_air_node": "AirLoop DataCenter mid Return Air Inlet",
+      "mixed_air_node": "DataCenter mid Mixed Air Outlet",
+      "oa_controller_name": "AirLoop DataCenter mid OA Controller",
+      "supply_fan_name": "AirLoop DataCenter mid Supply Fan"
+    },
+    {
+      "equipment_id": "airloop-datacenter-top",
+      "idf_name": "AirLoop DataCenter top",
+      "supply_outlet_node": "AirLoop DataCenter top Supply Air Outlet",
+      "return_air_node": "AirLoop DataCenter top Return Air Inlet",
+      "mixed_air_node": "DataCenter top Mixed Air Outlet",
+      "oa_controller_name": "AirLoop DataCenter top OA Controller",
+      "supply_fan_name": "AirLoop DataCenter top Supply Fan"
+    },
+    {
+      "equipment_id": "cav-bas",
+      "idf_name": "CAV_bas",
+      "supply_outlet_node": "CAV_bas Supply Equipment Outlet Node",
+      "return_air_node": "CAV_bas Supply Equipment Inlet Node",
+      "mixed_air_node": "CAV_bas_OA-CAV_CoolCNode",
+      "oa_controller_name": "CAV_bas_OA_Controller",
+      "supply_fan_name": "CAV_bas Fan"
+    },
+    {
+      "equipment_id": "vav-bot-with-reheat",
+      "idf_name": "VAV_bot WITH REHEAT",
+      "supply_outlet_node": "VAV_bot WITH REHEAT Supply Equipment Outlet Node",
+      "return_air_node": "VAV_bot WITH REHEAT Supply Equipment Inlet Node",
+      "mixed_air_node": "VAV_bot WITH REHEAT_OA-VAV WITH REHEAT_CoolCNode",
+      "oa_controller_name": "VAV_bot WITH REHEAT_OA_Controller",
+      "supply_fan_name": "VAV_bot WITH REHEAT Fan"
+    },
+    {
+      "equipment_id": "vav-mid-with-reheat",
+      "idf_name": "VAV_mid WITH REHEAT",
+      "supply_outlet_node": "VAV_mid WITH REHEAT Supply Equipment Outlet Node",
+      "return_air_node": "VAV_mid WITH REHEAT Supply Equipment Inlet Node",
+      "mixed_air_node": "VAV_mid WITH REHEAT_OA-VAV WITH REHEAT_CoolCNode",
+      "oa_controller_name": "VAV_mid WITH REHEAT_OA_Controller",
+      "supply_fan_name": "VAV_mid WITH REHEAT Fan"
+    },
+    {
+      "equipment_id": "vav-top-with-reheat",
+      "idf_name": "VAV_top WITH REHEAT",
+      "supply_outlet_node": "VAV_top WITH REHEAT Supply Equipment Outlet Node",
+      "return_air_node": "VAV_top WITH REHEAT Supply Equipment Inlet Node",
+      "mixed_air_node": "VAV_top WITH REHEAT_OA-VAV WITH REHEAT_CoolCNode",
+      "oa_controller_name": "VAV_top WITH REHEAT_OA_Controller",
+      "supply_fan_name": "VAV_top WITH REHEAT Fan"
+    }
+  ],
+  "vav_terminals": [
+    {
+      "equipment_id": "core-bottom-vav-box-component",
+      "idf_name": "Core_bottom VAV Box Component",
+      "zone_name": "Core_bottom VAV Box Component",
+      "air_inlet_node": "Core_bottom VAV Box Damper Node",
+      "damper_outlet_node": "ALWAYS_ON"
+    },
+    {
+      "equipment_id": "core-mid-vav-box-component",
+      "idf_name": "Core_mid VAV Box Component",
+      "zone_name": "Core_mid VAV Box Component",
+      "air_inlet_node": "Core_mid VAV Box Damper Node",
+      "damper_outlet_node": "ALWAYS_ON"
+    },
+    {
+      "equipment_id": "core-top-vav-box-component",
+      "idf_name": "Core_top VAV Box Component",
+      "zone_name": "Core_top VAV Box Component",
+      "air_inlet_node": "Core_top VAV Box Damper Node",
+      "damper_outlet_node": "ALWAYS_ON"
+    },
+    {
+      "equipment_id": "perimeter-bot-zn-1-vav-box-component",
+      "idf_name": "Perimeter_bot_ZN_1 VAV Box Component",
+      "zone_name": "Perimeter_bot_ZN_1 VAV Box Component",
+      "air_inlet_node": "Perimeter_bot_ZN_1 VAV Box Damper Node",
+      "damper_outlet_node": "ALWAYS_ON"
+    },
+    {
+      "equipment_id": "perimeter-bot-zn-2-vav-box-component",
+      "idf_name": "Perimeter_bot_ZN_2 VAV Box Component",
+      "zone_name": "Perimeter_bot_ZN_2 VAV Box Component",
+      "air_inlet_node": "Perimeter_bot_ZN_2 VAV Box Damper Node",
+      "damper_outlet_node": "ALWAYS_ON"
+    },
+    {
+      "equipment_id": "perimeter-bot-zn-3-vav-box-component",
+      "idf_name": "Perimeter_bot_ZN_3 VAV Box Component",
+      "zone_name": "Perimeter_bot_ZN_3 VAV Box Component",
+      "air_inlet_node": "Perimeter_bot_ZN_3 VAV Box Damper Node",
+      "damper_outlet_node": "ALWAYS_ON"
+    },
+    {
+      "equipment_id": "perimeter-bot-zn-4-vav-box-component",
+      "idf_name": "Perimeter_bot_ZN_4 VAV Box Component",
+      "zone_name": "Perimeter_bot_ZN_4 VAV Box Component",
+      "air_inlet_node": "Perimeter_bot_ZN_4 VAV Box Damper Node",
+      "damper_outlet_node": "ALWAYS_ON"
+    },
+    {
+      "equipment_id": "perimeter-mid-zn-1-vav-box-component",
+      "idf_name": "Perimeter_mid_ZN_1 VAV Box Component",
+      "zone_name": "Perimeter_mid_ZN_1 VAV Box Component",
+      "air_inlet_node": "Perimeter_mid_ZN_1 VAV Box Damper Node",
+      "damper_outlet_node": "ALWAYS_ON"
+    },
+    {
+      "equipment_id": "perimeter-mid-zn-2-vav-box-component",
+      "idf_name": "Perimeter_mid_ZN_2 VAV Box Component",
+      "zone_name": "Perimeter_mid_ZN_2 VAV Box Component",
+      "air_inlet_node": "Perimeter_mid_ZN_2 VAV Box Damper Node",
+      "damper_outlet_node": "ALWAYS_ON"
+    },
+    {
+      "equipment_id": "perimeter-mid-zn-3-vav-box-component",
+      "idf_name": "Perimeter_mid_ZN_3 VAV Box Component",
+      "zone_name": "Perimeter_mid_ZN_3 VAV Box Component",
+      "air_inlet_node": "Perimeter_mid_ZN_3 VAV Box Damper Node",
+      "damper_outlet_node": "ALWAYS_ON"
+    },
+    {
+      "equipment_id": "perimeter-mid-zn-4-vav-box-component",
+      "idf_name": "Perimeter_mid_ZN_4 VAV Box Component",
+      "zone_name": "Perimeter_mid_ZN_4 VAV Box Component",
+      "air_inlet_node": "Perimeter_mid_ZN_4 VAV Box Damper Node",
+      "damper_outlet_node": "ALWAYS_ON"
+    },
+    {
+      "equipment_id": "perimeter-top-zn-1-vav-box-component",
+      "idf_name": "Perimeter_top_ZN_1 VAV Box Component",
+      "zone_name": "Perimeter_top_ZN_1 VAV Box Component",
+      "air_inlet_node": "Perimeter_top_ZN_1 VAV Box Damper Node",
+      "damper_outlet_node": "ALWAYS_ON"
+    },
+    {
+      "equipment_id": "perimeter-top-zn-2-vav-box-component",
+      "idf_name": "Perimeter_top_ZN_2 VAV Box Component",
+      "zone_name": "Perimeter_top_ZN_2 VAV Box Component",
+      "air_inlet_node": "Perimeter_top_ZN_2 VAV Box Damper Node",
+      "damper_outlet_node": "ALWAYS_ON"
+    },
+    {
+      "equipment_id": "perimeter-top-zn-3-vav-box-component",
+      "idf_name": "Perimeter_top_ZN_3 VAV Box Component",
+      "zone_name": "Perimeter_top_ZN_3 VAV Box Component",
+      "air_inlet_node": "Perimeter_top_ZN_3 VAV Box Damper Node",
+      "damper_outlet_node": "ALWAYS_ON"
+    },
+    {
+      "equipment_id": "perimeter-top-zn-4-vav-box-component",
+      "idf_name": "Perimeter_top_ZN_4 VAV Box Component",
+      "zone_name": "Perimeter_top_ZN_4 VAV Box Component",
+      "air_inlet_node": "Perimeter_top_ZN_4 VAV Box Damper Node",
+      "damper_outlet_node": "ALWAYS_ON"
+    }
+  ]
+}
