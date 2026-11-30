@@ -52,3 +52,37 @@ def test_chw_bundle_does_not_advertise_tower_fan_writes():
     points = load_role_map(load_bundle("ashrae901_large_office_chw").role_map_path)
     towers = [p for p in points if p.role_id.endswith(".fan_command") and "cooltower" in p.role_id]
     assert towers and not any(p.writable for p in towers)
+
+
+def test_plant_setpoint_managers_retargeted_in_example_idf_layout(tmp_path):
+    import json
+
+    from app.cosim.idf_patch import _wire_plant_cosim_schedules
+
+    text = (
+        "  SetpointManager:Scheduled,\n"
+        "    CoolSys1 Loop Setpoint Manager,  !- Name\n"
+        "    Temperature,             !- Control Variable\n"
+        "    CW-Loop-Temp-Schedule,   !- Schedule Name\n"
+        "    CoolSys1 Supply Outlet Node;  !- Setpoint Node or NodeList Name\n"
+        "\n"
+        "  SetpointManager:Scheduled,\n"
+        "    TowerWaterSystem Loop Setpoint Manager,  !- Name\n"
+        "    Temperature,             !- Control Variable\n"
+        "    Tower-Loop-Temp-Schedule,!- Schedule Name\n"
+        "    TowerWaterSys Supply Outlet Node;  !- Setpoint Node or NodeList Name\n"
+        "\n"
+        "  SetpointManager:Scheduled,\n"
+        "    CoolSys1 Loop Plant Demand Inlet Setpoint Manager,  !- Name\n"
+        "    Temperature,             !- Control Variable\n"
+        "    CW-Loop-Temp-Schedule,   !- Schedule Name\n"
+        "    CoolSys1 Demand Inlet Node;  !- Setpoint Node or NodeList Name\n"
+    )
+    om = tmp_path / "om.json"
+    om.write_text(json.dumps({"chilled_water_plant": {"legacy_schedule_name": "CW-Loop-Temp-Schedule"}}))
+    out = _wire_plant_cosim_schedules(text, om)
+    head = out.split("! Co-sim plant setpoint schedules")[0]
+    assert "CW-Loop-Temp-Schedule" not in head
+    assert "Tower-Loop-Temp-Schedule" not in head
+    assert head.count("cosim_chw_supply_sp,") == 2
+    assert "cosim_cw_supply_sp,!- Schedule Name" in head

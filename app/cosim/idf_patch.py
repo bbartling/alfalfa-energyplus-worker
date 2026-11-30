@@ -243,14 +243,24 @@ def _wire_plant_cosim_schedules(text: str, object_map_path: Path | None) -> str:
 def _retarget_setpoint_manager_schedule(
     text: str, manager_name: str, new_schedule: str, legacy_schedule: str
 ) -> str:
-    marker = f"SetpointManager:Scheduled,\n  {manager_name},"
-    idx = text.find(marker)
-    if idx < 0:
-        return text
-    block_end = text.find("\n\n", idx)
-    block = text[idx : block_end if block_end > 0 else idx + 800]
-    updated = block.replace(legacy_schedule, new_schedule, 1)
-    return text[:idx] + updated + text[idx + len(block) :]
+    """Point one SetpointManager:Scheduled at ``new_schedule``.
+
+    Matches the object by name whatever its indentation and field comments (EnergyPlus example files indent
+    with four spaces and comment every field). Returns the text unchanged when the manager is absent.
+    """
+    for start, end in _object_spans(text, "SetpointManager:Scheduled"):
+        block = text[start:end]
+        fields = [line.split("!")[0].strip().rstrip(",;").strip() for line in block.splitlines()[1:]]
+        if not fields or fields[0].lower() != manager_name.lower():
+            continue
+        updated = re.sub(
+            rf"(?im)^(\s*){re.escape(legacy_schedule)}(\s*[,;])",
+            lambda m: f"{m.group(1)}{new_schedule}{m.group(2)}",
+            block,
+            count=1,
+        )
+        return text[:start] + updated + text[end:]
+    return text
 
 
 def _wire_vav_min_fraction_schedules(text: str, role_map: list[IoPoint]) -> str:
