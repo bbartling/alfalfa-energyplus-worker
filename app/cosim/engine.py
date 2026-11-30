@@ -10,8 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from app.cosim.catalog import build_catalog
-from app.cosim.schemas import PointValue, ValueProvenance
+from app.cosim.schemas import IoPoint, PointValue, ValueProvenance
 
 log = logging.getLogger(__name__)
 
@@ -35,8 +34,7 @@ class LiveStepPacket:
 @dataclass
 class CosimEngine:
     energyplus_root: Path
-    layout: dict
-    catalog: list[Any] = field(init=False)
+    catalog: list[IoPoint]
     _api: Any = field(default=None, repr=False)
     _state: Any = field(default=None, repr=False)
     _cmd_q: queue.Queue[StepCommand] = field(default_factory=queue.Queue)
@@ -44,13 +42,9 @@ class CosimEngine:
     _handles_ready: threading.Event = field(default_factory=threading.Event)
     _var_handles: dict[str, int] = field(default_factory=dict)
     _actuator_handles: dict[str, int] = field(default_factory=dict)
-    _ems_oa_handles: dict[str, int] = field(default_factory=dict)
     _step_index: int = 0
     _stop_requested: bool = False
     _runtime_error: str | None = None
-
-    def __post_init__(self) -> None:
-        self.catalog = build_catalog(self.layout)
 
     def _ensure_api(self) -> None:
         if self._api is not None:
@@ -70,7 +64,7 @@ class CosimEngine:
             self._state, self._on_end_zone_timestep
         )
         for point in self.catalog:
-            if point.energyplus_variable and point.energyplus_variable != "EMS":
+            if point.binding_kind == "variable" and point.energyplus_variable:
                 self._api.exchange.request_variable(
                     self._state, point.energyplus_variable, point.energyplus_key or "*"
                 )
@@ -127,55 +121,47 @@ class CosimEngine:
     def _init_handles(self, state) -> None:  # noqa: ANN001
         api = self._api
         for point in self.catalog:
-            if point.energyplus_variable and point.energyplus_variable != "EMS":
+            if point.binding_kind == "variable" and point.energyplus_variable:
                 handle = api.exchange.get_variable_handle(
                     state, point.energyplus_variable, point.energyplus_key or "*"
                 )
                 if handle != -1:
                     self._var_handles[point.role_id] = handle
-            if point.writable and point.energyplus_key and point.energyplus_key.startswith("cosim_"):
-                if point.energyplus_key.startswith("cosim_") and point.role_id.endswith("oa_damper_command"):
-                    ahu_id = point.equipment_id or ""
-                    oa_name = f"{ahu_id} PackagedVAV OA Controller"
-                    handle = api.exchange.get_actuator_handle(
-                        state, "Outdoor Air Controller", "Air Mass Flow Rate", oa_name
-                    )
-                    if handle != -1:
-                        self._ems_oa_handles[point.role_id] = handle
-                elif "oa_damper_command" in point.role_id:
-                    pass
-        for ahu in self.layout.get("ahus", []):
-            prefix = f"{ahu['id']} PackagedVAV"
-            role = f"{ahu['id']}.oa_damper_command"
-            oa_name = f"{prefix} OA Controller"
-            handle = api.exchange.get_actuator_handle(
-                state, "Outdoor Air Controller", "Air Mass Flow Rate", oa_name
-            )
-            if handle != -1:
-                self._ems_oa_handles[role] = handle
-            fan_name = f"{prefix} Supply Fan"
-            fan_flow = api.exchange.get_actuator_handle(state, "Fan", "Fan Air Mass Flow Rate", fan_name)
-            if fan_flow != -1:
-                self._actuator_handles[f"{ahu['id']}.supply_fan_command"] = fan_flow
-            for vav in ahu.get("vavs", [])[:3]:
-                term = f"{vav['zone']} VAV Reheat"
-                max_flow = api.exchange.get_actuator_handle(
-                    state, "AirTerminal:SingleDuct:VAV:Reheat", "Maximum Flow Rate", term
+            if point.writable and point.binding_kind == "actuator":
+                if not point.actuator_component or not point.actuator_control or not point.actuator_key:
+                    continue
+                handle = api.exchange.get_actuator_handle(
+                    state,
+                    point.actuator_component,
+                    point.actuator_control,
+                    point.actuator_key,
                 )
-                if max_flow != -1:
-                    self._actuator_handles[f"{vav['id']}.airflow_sp"] = max_flow
+                if handle != -1:
+                    self._actuator_handles[point.role_id] = handle
+                else:
+                    log.warning(
+                        "missing actuator %s / %s / %s for %s",
+                        point.actuator_component,
+                        point.actuator_control,
+                        point.actuator_key,
+                        point.role_id,
+                    )
 
     def _apply_actuators(self, state, values: dict[str, float]) -> None:  # noqa: ANN001
         api = self._api
         for role_id, value in values.items():
-            if role_id in self._ems_oa_handles:
-                api.exchange.set_actuator_value(state, self._ems_oa_handles[role_id], float(value))
-            elif role_id in self._actuator_handles:
-                handle = self._actuator_handles[role_id]
-                magnitude = float(value)
-                if role_id.endswith(".airflow_sp"):
-                    magnitude = magnitude * AIR_DENSITY
-                api.exchange.set_actuator_value(state, handle, magnitude)
+            handle = self._actuator_handles.get(role_id)
+            if handle is None or handle == -1:
+                continue
+            magnitude = float(value)
+            if role_id.endswith(".supply_fan_command"):
+                # Client may send kg/s or fraction; values < 3 treated as PLR-like are scaled to mdot.
+                if magnitude <= 3.0:
+                    point = next((p for p in self.catalog if p.role_id == role_id), None)
+                    if point and point.actuator_control == "Fan Air Mass Flow Rate":
+                        # Leave as-is: client should send kg/s. Fraction commands use fan PLR variable only.
+                        pass
+            api.exchange.set_actuator_value(state, handle, magnitude)
 
     def _read_outputs(self, state) -> list[PointValue]:  # noqa: ANN001
         api = self._api
@@ -185,31 +171,30 @@ class CosimEngine:
         for point in self.catalog:
             prov = point.default_provenance
             val: float | None = None
-            handle = self._var_handles.get(point.role_id)
-            if handle is not None and handle != -1:
-                val = float(api.exchange.get_variable_value(state, handle))
-                prov = ValueProvenance.energyplus_live
-                if point.role_id.endswith(".fan_power"):
-                    derived_power[point.equipment_id or ""] = val
-                if point.role_id.endswith(".fan_speed"):
-                    derived_plr[point.equipment_id or ""] = val
-                if "airflow" in point.role_id and val is not None and point.unit == "m³/s":
-                    val = val / AIR_DENSITY
-            elif point.role_id.endswith(".fan_status"):
-                power = derived_power.get(point.equipment_id or "", 0.0)
-                val = 1.0 if power > 50.0 else 0.0
-                prov = ValueProvenance.synthetic
-            elif point.role_id.endswith(".duct_static"):
-                plr = derived_plr.get(point.equipment_id or "", 0.0)
-                rated_pa = 600.0
-                val = rated_pa * (plr**2) if plr > 0 else 0.0
-                prov = ValueProvenance.synthetic
-            elif point.role_id.endswith(".boiler_status"):
-                prov = ValueProvenance.synthetic
-                val = 0.0
-            elif point.role_id.endswith(".pump_status"):
-                prov = ValueProvenance.synthetic
-                val = 0.0
+            if point.binding_kind == "variable":
+                handle = self._var_handles.get(point.role_id)
+                if handle is not None and handle != -1:
+                    val = float(api.exchange.get_variable_value(state, handle))
+                    prov = ValueProvenance.energyplus_live
+                    if point.role_id.endswith(".fan_power"):
+                        derived_power[point.equipment_id or ""] = val
+                    if point.role_id.endswith(".fan_speed"):
+                        derived_plr[point.equipment_id or ""] = val
+                    if "airflow" in point.role_id and val is not None and point.unit == "m³/s":
+                        val = val / AIR_DENSITY
+            elif point.binding_kind == "synthetic":
+                if point.role_id.endswith(".fan_status"):
+                    power = derived_power.get(point.equipment_id or "", 0.0)
+                    val = 1.0 if power > 50.0 else 0.0
+                    prov = ValueProvenance.synthetic
+                elif point.role_id.endswith(".duct_static"):
+                    plr = derived_plr.get(point.equipment_id or "", 0.0)
+                    rated_pa = 600.0
+                    val = rated_pa * (plr**2) if plr > 0 else 0.0
+                    prov = ValueProvenance.synthetic
+                elif point.role_id.endswith(".boiler_status") or point.role_id.endswith(".pump_status"):
+                    val = 0.0
+                    prov = ValueProvenance.synthetic
             values.append(
                 PointValue(
                     role_id=point.role_id,

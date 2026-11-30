@@ -1,0 +1,16 @@
+{
+  "model_id": "acme_office_cz6a",
+  "topology_id": "packaged_vav_hw_reheat",
+  "layout": "../../layouts/acme_office_cz6a.json",
+  "design": "../../generic_office/presets/acme_office_cz6a_design.json",
+  "role_map": "role_map.json",
+  "energyplus_version": "26.1",
+  "timesteps_per_hour": 60,
+  "weather": {
+    "kind": "madison_tmy3"
+  },
+  "run_period": {
+    "begin_month": 7,
+    "begin_day": 21
+  }
+}

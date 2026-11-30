@@ -35,6 +35,7 @@ COPY requirements.txt requirements-cosim.txt ./
 RUN pip3 install --no-cache-dir -r requirements.txt -r requirements-cosim.txt
 COPY app app
 COPY models models
+COPY sim-device sim-device
 RUN mkdir -p "${COSIM_DATA}"
 
 EXPOSE 8081

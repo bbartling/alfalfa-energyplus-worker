@@ -20,16 +20,23 @@ class IoPoint(BaseModel):
     equipment_id: str | None = None
     writable: bool = False
     unit: str
+    binding_kind: str = "variable"
     energyplus_variable: str | None = None
     energyplus_key: str | None = None
+    actuator_component: str | None = None
+    actuator_control: str | None = None
+    actuator_key: str | None = None
     default_provenance: ValueProvenance = ValueProvenance.energyplus_live
     notes: str | None = None
 
 
 class SessionCreate(BaseModel):
-    model_id: str = Field(default="acme_office_cz6a", description="Only ACME office preset is supported.")
-    begin_month: int = 7
-    begin_day: int = 21
+    model_id: str = Field(
+        default="acme_office_cz6a",
+        description="Co-sim bundle id (models/cosim_bundles/<model_id>/).",
+    )
+    begin_month: int | None = None
+    begin_day: int | None = None
 
 
 class SessionInfo(BaseModel):

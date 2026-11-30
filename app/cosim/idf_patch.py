@@ -1,4 +1,4 @@
-"""Patch ACME IDF for 26.1 live co-simulation at 1-minute timesteps."""
+"""Patch layout-derived IDFs for live co-simulation (timestep + EMS + VAV min-flow schedules)."""
 
 from __future__ import annotations
 
@@ -17,6 +17,9 @@ def prepare_cosim_idf(
     energyplus_exe: Path,
     begin_month: int,
     begin_day: int,
+    timesteps_per_hour: int = 60,
+    energyplus_version: str = "26.1",
+    topology_id: str = "packaged_vav_hw_reheat",
 ) -> tuple[Path, Path]:
     """Build, EMS-patch, expand, and return (expanded_idf, weather)."""
     import sys
@@ -31,8 +34,8 @@ def prepare_cosim_idf(
     build_idf(layout_path, design_path, template_idf)
     layout = json.loads(layout_path.read_text(encoding="utf-8"))
     text = template_idf.read_text(encoding="utf-8")
-    text = _patch_version(text, "26.1")
-    text = _patch_timestep(text, 60)
+    text = _patch_version(text, energyplus_version)
+    text = _patch_timestep(text, timesteps_per_hour)
     text = _patch_run_period(text, begin_month, begin_day)
     text = _append_output_requests(text)
     patched = out_dir / "cosim_patched.idf"
@@ -50,10 +53,11 @@ def prepare_cosim_idf(
     if not expanded.is_file():
         raise RuntimeError(f"ExpandObjects failed; see {expand_dir / 'eplusout.err'}")
     exp_text = expanded.read_text(encoding="utf-8")
-    exp_text = _patch_version(exp_text, "26.1")
-    exp_text = _patch_timestep(exp_text, 60)
+    exp_text = _patch_version(exp_text, energyplus_version)
+    exp_text = _patch_timestep(exp_text, timesteps_per_hour)
     exp_text = _patch_run_period(exp_text, begin_month, begin_day)
-    exp_text = _append_cosim_ems(exp_text, layout)
+    exp_text = _append_cosim_ems(exp_text, layout, topology_id=topology_id)
+    exp_text = _wire_vav_min_fraction_schedules(exp_text, layout, topology_id=topology_id)
     final = out_dir / "cosim_expanded.idf"
     final.write_text(exp_text, encoding="utf-8")
     return final, epw
@@ -139,13 +143,16 @@ def _append_output_requests(text: str) -> str:
     return text.rstrip() + "\n\n! Co-sim outputs\n" + "\n".join(extras) + "\n"
 
 
-def _append_cosim_ems(text: str, layout: dict) -> str:
-    """EMS actuators for OA mass flow; other writes use Runtime API actuator handles."""
-    lines = ["", "! Live co-sim EMS (OA); client may also set Runtime API actuators", ""]
+def _append_cosim_ems(text: str, layout: dict, *, topology_id: str) -> str:
+    """EMS actuators for OA mass flow (optional path alongside Runtime API OA actuator)."""
+    from app.cosim.topology import _ahu_prefix
+
+    lines = ["", "! Live co-sim EMS (OA)", ""]
     program_lines: list[str] = []
     init_lines: list[str] = []
     for ahu in layout.get("ahus", []):
-        oa = f"{ahu['id']} PackagedVAV OA Controller"
+        prefix = _ahu_prefix(ahu["id"], topology_id)
+        oa = f"{prefix} OA Controller"
         slug = ahu["id"].replace("-", "_")
         gvar = f"cosim_{slug}_oa_mdot"
         ems_act = f"EMS_{slug}_OA_Mdot"
@@ -195,3 +202,52 @@ def _append_cosim_ems(text: str, layout: dict) -> str:
         ]
     )
     return text + "\n".join(lines)
+
+
+def _wire_vav_min_fraction_schedules(text: str, layout: dict, *, topology_id: str) -> str:
+    """Attach Schedule:Constant actuators for each VAV minimum-air-flow fraction."""
+    from app.cosim.topology import _min_frac_schedule_name, _vav_terminal_name
+
+    schedules: list[str] = []
+    vavs: list[dict] = []
+    for ahu in layout.get("ahus", []):
+        vavs.extend(ahu.get("vavs", []))
+    for vav in vavs:
+        sched = _min_frac_schedule_name(vav["id"])
+        schedules.append(f"Schedule:Constant,\n  {sched},\n  Fraction,\n  0.2;")
+    if schedules:
+        text = text.rstrip() + "\n\n! Co-sim VAV minimum air flow fraction schedules\n" + "\n\n".join(schedules) + "\n"
+    for vav in vavs:
+        term = _vav_terminal_name(vav["zone"], topology_id)
+        sched = _min_frac_schedule_name(vav["id"])
+        text = _retarget_vav_min_flow_terminal(text, term, sched)
+    return text
+
+
+def _retarget_vav_min_flow_terminal(text: str, terminal_name: str, schedule_name: str) -> str:
+    """Switch one VAV terminal from constant 0.2 min fraction to a named schedule."""
+    marker = f"AirTerminal:SingleDuct:VAV:Reheat,\n  {terminal_name},"
+    idx = text.find(marker)
+    if idx < 0:
+        raise RuntimeError(f"Could not find VAV terminal block for {terminal_name}")
+    block = text[idx : idx + 5000]
+    lines = block.splitlines(keepends=True)
+    out: list[str] = []
+    replaced = False
+    consumed = 0
+    for line in lines:
+        consumed += len(line)
+        if "!- Zone Minimum Air Flow Input Method" in line and "Constant" in line:
+            out.append("  Scheduled,                                                !- Zone Minimum Air Flow Input Method\n")
+            replaced = True
+            continue
+        if "!- Constant Minimum Air Flow Fraction" in line:
+            out.append("  ,                                                        !- Constant Minimum Air Flow Fraction\n")
+            continue
+        if "!- Minimum Air Flow Fraction Schedule Name" in line:
+            out.append(f"  {schedule_name},                                        !- Minimum Air Flow Fraction Schedule Name\n")
+            break
+        out.append(line)
+    if not replaced:
+        raise RuntimeError(f"Could not wire min-flow schedule for VAV terminal {terminal_name}")
+    return text[:idx] + "".join(out) + text[idx + consumed :]

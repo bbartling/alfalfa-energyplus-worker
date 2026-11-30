@@ -10,14 +10,15 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app.cosim.bundle import ModelBundle, list_bundle_ids, load_bundle
 from app.cosim.engine import CosimEngine, LiveStepPacket
 from app.cosim.idf_patch import prepare_cosim_idf
+from app.cosim.role_map import load_role_map
 from app.cosim.schemas import SessionInfo, StepResult
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
-from models.generic_office.presets import preset_paths  # noqa: E402
 from models.generic_office.weather import ensure_madison_tmy3  # noqa: E402
 
 DEFAULT_EPLUS_ROOT = Path(os.getenv("ENERGYPLUS_ROOT", os.path.expanduser("~/EnergyPlus-26-1-0")))
@@ -27,6 +28,7 @@ DEFAULT_EPLUS_ROOT = Path(os.getenv("ENERGYPLUS_ROOT", os.path.expanduser("~/Ene
 class CosimSession:
     session_id: str
     model_id: str
+    bundle: ModelBundle
     info: SessionInfo
     layout: dict
     engine: CosimEngine
@@ -36,7 +38,7 @@ class CosimSession:
 
     def step(self, actuators: dict[str, float] | None = None, *, timeout_s: float = 900) -> StepResult:
         packet = self.engine.step(actuators, timeout_s=timeout_s)
-        return _packet_to_result(self.session_id, packet)
+        return _packet_to_result(self.session_id, packet, self.bundle.timestep_minutes)
 
     def stop(self) -> None:
         self.engine.stop()
@@ -49,26 +51,37 @@ class SessionManager:
         self._sessions: dict[str, CosimSession] = {}
         self._lock = threading.Lock()
 
-    def create(self, model_id: str, begin_month: int = 7, begin_day: int = 21) -> CosimSession:
-        if model_id != "acme_office_cz6a":
-            raise ValueError("only acme_office_cz6a is supported")
-        layout_path, design_path, _title = preset_paths(model_id)
-        layout = json.loads(layout_path.read_text(encoding="utf-8"))
+    def create(
+        self,
+        model_id: str,
+        begin_month: int | None = None,
+        begin_day: int | None = None,
+    ) -> CosimSession:
+        bundle = load_bundle(model_id)
+        if begin_month is None:
+            begin_month = bundle.begin_month
+        if begin_day is None:
+            begin_day = bundle.begin_day
+        layout = json.loads(bundle.layout_path.read_text(encoding="utf-8"))
+        catalog = load_role_map(bundle.role_map_path)
         session_id = str(uuid.uuid4())
         work_dir = self.data_root / session_id
         weather_dir = work_dir / "weather"
-        epw = ensure_madison_tmy3(weather_dir)
+        epw = _resolve_weather(bundle, weather_dir)
         eplus_exe = self.eplus_root / "energyplus"
         if not eplus_exe.is_file():
             raise RuntimeError(f"EnergyPlus not found at {eplus_exe}")
         idf, _epw = prepare_cosim_idf(
-            layout_path,
-            design_path,
+            bundle.layout_path,
+            bundle.design_path,
             work_dir,
             epw=epw,
             energyplus_exe=eplus_exe,
             begin_month=begin_month,
             begin_day=begin_day,
+            timesteps_per_hour=bundle.timesteps_per_hour,
+            energyplus_version=bundle.energyplus_version,
+            topology_id=bundle.topology_id,
         )
         version = _energyplus_version(eplus_exe)
         info = SessionInfo(
@@ -77,14 +90,15 @@ class SessionManager:
             status="starting",
             energyplus_version=version,
             idf_path=str(idf),
-            timestep_minutes=1,
+            timestep_minutes=bundle.timestep_minutes,
         )
-        engine = CosimEngine(energyplus_root=self.eplus_root, layout=layout)
+        engine = CosimEngine(energyplus_root=self.eplus_root, catalog=catalog)
         out_dir = work_dir / "live-run"
         thread = engine.start_in_background(idf, epw, out_dir)
         session = CosimSession(
             session_id=session_id,
             model_id=model_id,
+            bundle=bundle,
             info=info,
             layout=layout,
             engine=engine,
@@ -110,6 +124,13 @@ class SessionManager:
             self._sessions.pop(session_id, None)
 
 
+def _resolve_weather(bundle: ModelBundle, weather_dir: Path) -> Path:
+    kind = bundle.weather.get("kind", "madison_tmy3")
+    if kind == "madison_tmy3":
+        return ensure_madison_tmy3(weather_dir)
+    raise ValueError(f"unsupported weather kind {kind!r} in bundle {bundle.model_id}")
+
+
 def _energyplus_version(exe: Path) -> str:
     import subprocess
 
@@ -120,7 +141,7 @@ def _energyplus_version(exe: Path) -> str:
     return text.strip()
 
 
-def _packet_to_result(session_id: str, packet: LiveStepPacket) -> StepResult:
+def _packet_to_result(session_id: str, packet: LiveStepPacket, timestep_minutes: int) -> StepResult:
     return StepResult(
         session_id=session_id,
         step_index=packet.step_index,
@@ -132,7 +153,7 @@ def _packet_to_result(session_id: str, packet: LiveStepPacket) -> StepResult:
         warmup=packet.warmup,
         outputs=packet.outputs,
         meta={
-            "timestep_minutes": 1,
+            "timestep_minutes": timestep_minutes,
             "mode": "live_pyenergyplus",
             "clock_held": not packet.warmup or packet.step_index >= 0,
         },
