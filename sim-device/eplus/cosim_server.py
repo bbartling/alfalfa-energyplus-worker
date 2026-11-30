@@ -7,10 +7,12 @@ from app.cosim.role_map import load_role_map
 from app.cosim.schemas import (
     ActuatorWrite,
     OutputPoint,
+    PluginActuatorWrite,
     SessionCreate,
     SessionInfo,
     StepResult,
     actuators_to_dict,
+    values_to_dict,
 )
 from app.cosim.sessions import SessionManager
 from fastapi import FastAPI, HTTPException
@@ -57,15 +59,28 @@ def get_session(session_id: str) -> SessionInfo:
         raise HTTPException(status_code=404, detail="session not found") from exc
 
 
-@app.put("/v1/sessions/{session_id}/actuators")
-def write_actuators(session_id: str, body: ActuatorWrite) -> dict:
+def _queue_actuators(session_id: str, pending: dict[str, float]):
     try:
         session = manager.get(session_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="session not found") from exc
-    pending = actuators_to_dict(body.actuators)
     session.engine.submit_actuators(pending)
+    return session
+
+
+@app.put("/v1/sessions/{session_id}/actuators")
+def write_actuators_put(session_id: str, body: ActuatorWrite) -> dict:
+    pending = actuators_to_dict(body.actuators)
+    _queue_actuators(session_id, pending)
     return {"session_id": session_id, "pending": list(pending.keys())}
+
+
+@app.post("/v1/sessions/{session_id}/actuators")
+def write_actuators_post(session_id: str, body: PluginActuatorWrite) -> dict:
+    """Plugin contract (nf-hvac-functional-test sim-device): POST with ``values`` array."""
+    pending = values_to_dict(body.values)
+    _queue_actuators(session_id, pending)
+    return {"accepted": len(body.values), "rejected": []}
 
 
 @app.post("/v1/sessions/{session_id}/step", response_model=StepResult)

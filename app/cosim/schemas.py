@@ -61,6 +61,19 @@ class ActuatorWrite(BaseModel):
     actuators: list[ActuatorItem] = Field(default_factory=list)
 
 
+class PluginActuatorItem(BaseModel):
+    """nf-hvac-functional-test sim-device POST /actuators body item."""
+
+    role_id: str
+    value: float
+    equipment_id: str | None = None
+    unit: str | None = None
+
+
+class PluginActuatorWrite(BaseModel):
+    values: list[PluginActuatorItem] = Field(default_factory=list)
+
+
 class OutputPoint(BaseModel):
     equipment_id: str | None = None
     role_id: str
@@ -92,6 +105,10 @@ class StepResult(BaseModel):
 
 
 def actuators_to_dict(items: list[ActuatorItem]) -> dict[str, float]:
+    return {item.role_id: item.value for item in items}
+
+
+def values_to_dict(items: list[PluginActuatorItem]) -> dict[str, float]:
     return {item.role_id: item.value for item in items}
 
 

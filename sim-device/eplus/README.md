@@ -10,7 +10,7 @@ HTTP contract: [docs/cosim-http-contract.md](../../docs/cosim-http-contract.md) 
 |--------|------|
 | POST | `/v1/sessions` |
 | GET | `/v1/sessions/{id}` |
-| PUT | `/v1/sessions/{id}/actuators` |
+| PUT or POST | `/v1/sessions/{id}/actuators` — PUT `{actuators:[…]}`, POST `{values:[…]}` (plugin) |
 | POST | `/v1/sessions/{id}/step` |
 | GET | `/v1/sessions/{id}/outputs` |
 | GET | `/v1/sessions/{id}/io` |

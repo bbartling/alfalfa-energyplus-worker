@@ -11,3 +11,4 @@ assert _spec and _spec.loader
 _module = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_module)
 app = _module.app
+manager = _module.manager
