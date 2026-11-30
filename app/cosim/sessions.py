@@ -207,6 +207,12 @@ class SessionManager:
             raise KeyError(session_id)
         return session
 
+    def latest_for_model(self, model_id: str) -> CosimSession | None:
+        """Newest live session of ``model_id`` (sessions are kept in creation order), or None."""
+        with self._lock:
+            matches = [s for s in self._sessions.values() if s.model_id == model_id]
+        return matches[-1] if matches else None
+
     def delete(self, session_id: str) -> None:
         session = self.get(session_id)
         session.engine.reset_owned_actuators()

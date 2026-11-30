@@ -155,14 +155,25 @@ def download_model_idf(
     model_id: str,
     session_id: str | None = Query(
         None,
-        description="When set, download that session's prepared IDF; otherwise the bundle base/source IDF",
+        description="When set, download that session's prepared IDF; otherwise the bundle base IDF, or the newest live session's when the bundle has none",
     ),
 ) -> FileResponse:
+    session = None
     if session_id is not None:
         try:
             session = manager.get(session_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail="session not found") from exc
+    else:
+        try:
+            resolve_bundle_base_idf(load_bundle(model_id))
+        except FileNotFoundError:
+            # No shipped base IDF (the generic office): serve the newest live session's
+            # prepared IDF, so a client that does not own the session (the NF page's
+            # Download IDF button) still gets the running model. None live: 404.
+            session = manager.latest_for_model(model_id)
+    if session is not None:
+        session_id = session.session_id
         if session.model_id != model_id:
             raise HTTPException(
                 status_code=404,
