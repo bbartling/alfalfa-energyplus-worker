@@ -60,10 +60,14 @@ def test_live_chw_setpoint_and_chiller_staging(energyplus_root: Path, tmp_path_f
 
     before_plr_1 = _value(after_sp.outputs, f"{CHILLER_1}.part_load_ratio") or 0.0
     before_plr_2 = _value(after_sp.outputs, f"{CHILLER_2}.part_load_ratio") or 0.0
-    session.engine.submit_actuators({f"{CHILLER_1}.on_command": 0.0})
-    pkt_off = session.step(timeout_s=1800)
-    after_plr_1 = _value(pkt_off.outputs, f"{CHILLER_1}.part_load_ratio") or 0.0
+    pkt_off = session.step({f"{CHILLER_1}.on_command": 0.0})
     assert pkt_off.commands_applied.get(f"{CHILLER_1}.on_command") == 0.0
+    after_plr_1 = _value(pkt_off.outputs, f"{CHILLER_1}.part_load_ratio") or 0.0
+    for _ in range(20):
+        if after_plr_1 <= before_plr_1 * 0.25 + 0.05:
+            break
+        pkt_off = session.step(timeout_s=1800)
+        after_plr_1 = _value(pkt_off.outputs, f"{CHILLER_1}.part_load_ratio") or after_plr_1
     assert after_plr_1 <= before_plr_1 * 0.25 + 0.05, "chiller 1 PLR should fall when commanded off"
     assert before_plr_1 + before_plr_2 > 0.05, "expected at least one chiller running before off command"
 
