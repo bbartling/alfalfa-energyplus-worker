@@ -291,7 +291,9 @@ def _queue_actuators(session_id: str, pending: dict[str, float | None]) -> tuple
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="session not found") from exc
     catalog = load_role_map(session.bundle.role_map_path)
-    accepted, rejected = validate_actuator_writes(pending, catalog, strict_unknown=True)
+    accepted, rejected = validate_actuator_writes(
+        pending, catalog, strict_unknown=True, unresolved=session.engine.unresolved_actuators
+    )
     if rejected and not accepted:
         raise HTTPException(
             status_code=422,
@@ -304,7 +306,7 @@ def _queue_actuators(session_id: str, pending: dict[str, float | None]) -> tuple
         raise HTTPException(
             status_code=422,
             detail={
-                "message": "one or more unknown role_ids",
+                "message": "one or more unknown or unresolved role_ids",
                 "rejected": [r.model_dump() for r in rejected],
                 "accepted": list(accepted.keys()),
             },
@@ -350,7 +352,12 @@ def step_session(session_id: str, body: StepRequest | ActuatorWrite | None = Non
         if actuators:
             pending = actuators_to_dict(actuators)
             catalog = load_role_map(session.bundle.role_map_path)
-            accepted, rejected = validate_actuator_writes(pending, catalog, strict_unknown=True)
+            accepted, rejected = validate_actuator_writes(
+                pending,
+                catalog,
+                strict_unknown=True,
+                unresolved=session.engine.unresolved_actuators,
+            )
             if rejected:
                 raise HTTPException(
                     status_code=422,
@@ -393,6 +400,7 @@ def io_catalog(session_id: str) -> dict:
         "model_id": session.model_id,
         "timestep_minutes": session.bundle.timestep_minutes,
         "points": [p.model_dump() for p in catalog],
+        "unresolved_actuators": sorted(session.engine.unresolved_actuators),
     }
 
 

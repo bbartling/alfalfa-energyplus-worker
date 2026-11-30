@@ -163,7 +163,7 @@ def _patch_run_period(text: str, begin_month: int, begin_day: int) -> str:
 
 def _append_output_requests(text: str, *, plant: bool) -> str:
     extras = [
-        "Output:Variable,*,Fan Electric Power,timestep;",
+        "Output:Variable,*,Fan Electricity Rate,timestep;",
         "Output:Variable,*,Fan Part Load Ratio,timestep;",
         "Output:Variable,*,Fan Air Mass Flow Rate,timestep;",
         "Output:Variable,*,Air System Outdoor Air Flow Fraction,timestep;",
@@ -172,15 +172,15 @@ def _append_output_requests(text: str, *, plant: bool) -> str:
         "Output:Variable,*,System Node Standard Density Volume Flow Rate,timestep;",
         "Output:Variable,*,System Node Temperature,timestep;",
         "Output:Variable,*,Zone Mean Air Temperature,timestep;",
-        "Output:Variable,*,Pump Electric Power,timestep;",
+        "Output:Variable,*,Pump Electricity Rate,timestep;",
     ]
     if plant:
         extras.extend(
             [
-                "Output:Variable,*,Chiller Electric Power,timestep;",
+                "Output:Variable,*,Chiller Electricity Rate,timestep;",
                 "Output:Variable,*,Chiller Part Load Ratio,timestep;",
                 "Output:Variable,*,Chiller Evaporator Cooling Rate,timestep;",
-                "Output:Variable,*,Cooling Tower Fan Electric Power,timestep;",
+                "Output:Variable,*,Cooling Tower Fan Electricity Rate,timestep;",
                 "Output:Variable,*,Cooling Tower Fan Ratio,timestep;",
                 "Output:Variable,*,Pump Part Load Ratio,timestep;",
                 "Output:Variable,*,Site Outdoor Air Wetbulb Temperature,timestep;",

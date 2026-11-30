@@ -86,6 +86,7 @@ class CosimEngine:
     _pending_actuators: dict[str, float | None] = field(default_factory=dict)
     _last_resets: list[str] = field(default_factory=list)
     _binding_errors: list[str] = field(default_factory=list)
+    unresolved_actuators: set[str] = field(default_factory=set)
     _step_command_latched: bool = False
     _step_packet_emitted: bool = False
     _cosim_moment: tuple[int, ...] = field(default_factory=tuple)
@@ -222,8 +223,8 @@ class CosimEngine:
         packet = LiveStepPacket(
             step_index=self._step_index,
             command_id=self._current_command_id,
-            commands_applied=dict(self._actuators_for_timestep),
-            applied_at_step_index=self._step_index if self._actuators_for_timestep else None,
+            commands_applied=self._applied_commands(),
+            applied_at_step_index=self._step_index if self._applied_commands() else None,
             completed_at_step_index=self._step_index,
             sim_time={"year": year, "month": month, "day": day, "hour": hour, "minute": minute},
             warmup=warmup,
@@ -234,6 +235,14 @@ class CosimEngine:
         self._out_q.put(packet)
         self._step_packet_emitted = True
         self._step_index += 1
+
+    def _applied_commands(self) -> dict[str, float | None]:
+        """Commands from this step's batch that reached a resolved actuator."""
+        return {
+            role_id: value
+            for role_id, value in self._actuators_for_timestep.items()
+            if role_id not in self.unresolved_actuators
+        }
 
     def _init_handles(self, state) -> None:  # noqa: ANN001
         api = self._api
@@ -256,6 +265,7 @@ class CosimEngine:
                 if handle != -1:
                     self._actuator_handles[point.role_id] = handle
                 else:
+                    self.unresolved_actuators.add(point.role_id)
                     log.warning(
                         "missing actuator %s / %s / %s for %s",
                         point.actuator_component,

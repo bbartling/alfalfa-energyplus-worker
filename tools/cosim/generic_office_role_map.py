@@ -99,10 +99,14 @@ def build_role_map_points(layout: dict, object_map: dict) -> list[IoPoint]:
                     writable=True,
                     unit="°C",
                     binding_kind="actuator",
-                    actuator_component="SetpointManager:Warmest",
-                    actuator_control="Maximum Setpoint Temperature",
-                    actuator_key=f"{sys} Warmest",
-                    notes="Warmest SAT manager maximum; duct static is not modeled (synthetic only).",
+                    actuator_component="System Node Setpoint",
+                    actuator_control="Temperature Setpoint",
+                    actuator_key=f"{sys} Supply Fan Outlet",
+                    notes=(
+                        "Supply air temperature setpoint at the supply fan outlet node (EMS System Node "
+                        "Setpoint). A write overrides the air loop's warmest-zone SAT reset manager for "
+                        "that step; null releases it back to the manager."
+                    ),
                 ),
                 IoPoint(
                     role_id=f"{ahu_id}.oa_damper_command",
@@ -167,7 +171,7 @@ def build_role_map_points(layout: dict, object_map: dict) -> list[IoPoint]:
                     openfdd_role=OFDD["supply_fan_power"],
                     equipment_id=ahu_id,
                     unit="W",
-                    energyplus_variable="Fan Electric Power",
+                    energyplus_variable="Fan Electricity Rate",
                     energyplus_key=f"{sys}{fan_suffix}",
                 ),
                 IoPoint(
@@ -177,7 +181,7 @@ def build_role_map_points(layout: dict, object_map: dict) -> list[IoPoint]:
                     unit="boolean",
                     binding_kind="synthetic",
                     default_provenance=ValueProvenance.synthetic,
-                    notes="Derived: 1 if Fan Electric Power > 50 W else 0.",
+                    notes="Derived: 1 if Fan Electricity Rate > 50 W else 0.",
                 ),
                 IoPoint(
                     role_id=f"{ahu_id}.duct_static",

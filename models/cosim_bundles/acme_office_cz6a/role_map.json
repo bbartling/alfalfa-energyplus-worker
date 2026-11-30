@@ -90,12 +90,12 @@
       "binding_kind": "actuator",
       "energyplus_variable": null,
       "energyplus_key": null,
-      "actuator_component": "SetpointManager:Warmest",
-      "actuator_control": "Maximum Setpoint Temperature",
-      "actuator_key": "rtu-1 PackagedVAV Warmest",
+      "actuator_component": "System Node Setpoint",
+      "actuator_control": "Temperature Setpoint",
+      "actuator_key": "rtu-1 PackagedVAV Supply Fan Outlet",
       "idf_terminal_name": null,
       "default_provenance": "energyplus_live",
-      "notes": "Warmest SAT manager maximum; duct static is not modeled (synthetic only)."
+      "notes": "Supply air temperature setpoint at the supply fan outlet node (EMS System Node Setpoint). A write overrides the air loop's warmest-zone SAT reset manager for that step; null releases it back to the manager."
     },
     {
       "role_id": "rtu-1.oa_damper_command",
@@ -184,7 +184,7 @@
       "writable": false,
       "unit": "W",
       "binding_kind": "variable",
-      "energyplus_variable": "Fan Electric Power",
+      "energyplus_variable": "Fan Electricity Rate",
       "energyplus_key": "rtu-1 PackagedVAV Supply Fan",
       "actuator_component": null,
       "actuator_control": null,
@@ -207,7 +207,7 @@
       "actuator_key": null,
       "idf_terminal_name": null,
       "default_provenance": "synthetic",
-      "notes": "Derived: 1 if Fan Electric Power > 50 W else 0."
+      "notes": "Derived: 1 if Fan Electricity Rate > 50 W else 0."
     },
     {
       "role_id": "rtu-1.duct_static",
@@ -280,7 +280,7 @@
       "writable": false,
       "unit": "W",
       "binding_kind": "variable",
-      "energyplus_variable": "Pump Electric Power",
+      "energyplus_variable": "Pump Electricity Rate",
       "energyplus_key": "HW Loop HW Supply Pump",
       "actuator_component": null,
       "actuator_control": null,
