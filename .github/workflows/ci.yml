@@ -75,4 +75,4 @@ jobs:
       - name: Live co-sim integration test
         env:
           ENERGYPLUS_ROOT: /opt/EnergyPlus-26-1-0
-        run: pytest -o addopts='-q -m cosim_live' tests/test_cosim_live.py
+        run: pytest -o addopts='-q -m cosim_live' tests/test_cosim_live.py tests/test_cosim_plant_live.py

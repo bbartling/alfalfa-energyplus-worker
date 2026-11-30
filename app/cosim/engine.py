@@ -17,6 +17,8 @@ from app.cosim.schemas import IoPoint, PointValue, ValueProvenance, ValueQuality
 log = logging.getLogger(__name__)
 
 AIR_DENSITY = 1.2  # kg/m³, approximate at room temperature
+WATER_DENSITY = 1000.0
+KW_PER_TON = 3.5168528420666667
 
 
 @dataclass
@@ -256,13 +258,23 @@ class CosimEngine:
                                 if point.default_provenance == ValueProvenance.energyplus_report
                                 else ValueProvenance.energyplus_live
                             )
-                        if "airflow" in point.role_id and val is not None and point.unit == "m³/s":
+                        if val is not None and point.unit == "m³/s" and point.energyplus_variable == "System Node Mass Flow Rate":
+                            density = WATER_DENSITY if "chw" in point.role_id or "condenser" in point.role_id or "plant.chw" in point.role_id else AIR_DENSITY
+                            val = val / density
+                            transform_note = f"mass_flow_kg_s / {density} -> m³/s"
+                        elif "airflow" in point.role_id and val is not None and point.unit == "m³/s":
                             val = val / AIR_DENSITY
                             transform_note = f"mass_flow_kg_s / {AIR_DENSITY} -> m³/s"
                         if point.role_id.endswith(".fan_power") and val is not None:
                             derived_power[point.equipment_id or ""] = val
                         if point.role_id.endswith(".fan_speed") and val is not None:
                             derived_plr[point.equipment_id or ""] = val
+                        if point.role_id.endswith(".electric_power") and val is not None:
+                            derived_power[point.role_id] = val
+                        if point.role_id.endswith(".evaporator_load") and val is not None:
+                            derived_plr[point.role_id] = val
+                        if point.role_id.endswith(".fan_power") and val is not None:
+                            derived_power[point.role_id] = val
                     except Exception:  # noqa: BLE001
                         val = None
                         quality = ValueQuality.invalid
@@ -289,6 +301,22 @@ class CosimEngine:
                     val = 0.0
                     prov = ValueProvenance.synthetic
                     quality = ValueQuality.unsupported
+                elif point.role_id == "plant.chw_differential_pressure":
+                    val = None
+                    prov = ValueProvenance.synthetic
+                    quality = ValueQuality.unsupported
+                elif point.role_id == "plant.total_kw":
+                    kw = sum(v for k, v in derived_power.items() if k.endswith((".electric_power", ".fan_power"))) / 1000.0
+                    val = kw if kw > 0 else None
+                    prov = ValueProvenance.synthetic
+                    quality = ValueQuality.valid if val is not None else ValueQuality.unsupported
+                    transform_note = "Sum chiller/pump/tower fan W -> kW"
+                elif point.role_id == "plant.total_tons":
+                    load_w = sum(v for k, v in derived_plr.items() if k.endswith(".evaporator_load"))
+                    val = (load_w / KW_PER_TON / 1000.0) if load_w > 0 else None
+                    prov = ValueProvenance.synthetic
+                    quality = ValueQuality.valid if val is not None else ValueQuality.unsupported
+                    transform_note = f"Sum evaporator W / {KW_PER_TON} kW/ton"
             values.append(
                 PointValue(
                     role_id=point.role_id,

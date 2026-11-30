@@ -13,7 +13,7 @@ from app.cosim.binding_resolve import patch_catalog_from_expanded_idf
 from app.cosim.bundle import ModelBundle, load_bundle
 from app.cosim.engine import CosimEngine, LiveStepPacket
 from app.cosim.eplus_exec import resolve_energyplus_executable
-from app.cosim.idf_patch import prepare_cosim_idf
+from app.cosim.idf_patch import prepare_cosim_idf, prepare_cosim_idf_from_source
 from app.cosim.role_map import load_role_map
 from app.cosim.schemas import (
     DEFAULT_CAPABILITIES,
@@ -35,7 +35,7 @@ class CosimSession:
     model_id: str
     bundle: ModelBundle
     info: SessionInfo
-    layout: dict
+    layout: dict | None
     engine: CosimEngine
     thread: threading.Thread | None = None
     work_dir: Path = field(default_factory=Path)
@@ -70,31 +70,54 @@ class SessionManager:
             begin_month = bundle.begin_month
         if begin_day is None:
             begin_day = bundle.begin_day
-        layout = json.loads(bundle.layout_path.read_text(encoding="utf-8"))
+        layout: dict | None = None
+        if bundle.layout_path is not None:
+            layout = json.loads(bundle.layout_path.read_text(encoding="utf-8"))
         catalog = load_role_map(bundle.role_map_path)
         session_id = str(uuid.uuid4())
         work_dir = self.data_root / session_id
         weather_dir = work_dir / "weather"
         epw = _resolve_weather(bundle, weather_dir)
         eplus_exe = resolve_energyplus_executable(self.eplus_root)
-        idf, _epw = prepare_cosim_idf(
-            bundle.layout_path,
-            bundle.design_path,
-            work_dir,
-            epw=epw,
-            energyplus_exe=eplus_exe,
-            eplus_root=self.eplus_root,
-            begin_month=begin_month,
-            begin_day=begin_day,
-            role_map=catalog,
-            timesteps_per_hour=bundle.timesteps_per_hour,
-            energyplus_version=bundle.energyplus_version,
-        )
-        expanded_text = idf.read_text(encoding="utf-8")
-        ahu_ids = [a["id"] for a in layout.get("ahus", [])]
-        catalog = patch_catalog_from_expanded_idf(expanded_text, catalog, ahu_ids=ahu_ids)
+        if bundle.bundle_kind == "energyplus_example":
+            if bundle.idf_path is None:
+                raise ValueError(f"bundle {bundle.model_id} missing idf path")
+            idf, _epw = prepare_cosim_idf_from_source(
+                bundle.idf_path,
+                bundle.object_map_path,
+                work_dir,
+                epw=epw,
+                energyplus_exe=eplus_exe,
+                eplus_root=self.eplus_root,
+                begin_month=begin_month,
+                begin_day=begin_day,
+                timesteps_per_hour=bundle.timesteps_per_hour,
+                energyplus_version=bundle.energyplus_version,
+            )
+            expanded_text = idf.read_text(encoding="utf-8")
+            catalog = patch_catalog_from_expanded_idf(expanded_text, catalog, ahu_ids=[])
+        else:
+            if bundle.layout_path is None or bundle.design_path is None:
+                raise ValueError(f"bundle {bundle.model_id} missing layout/design")
+            idf, _epw = prepare_cosim_idf(
+                bundle.layout_path,
+                bundle.design_path,
+                work_dir,
+                epw=epw,
+                energyplus_exe=eplus_exe,
+                eplus_root=self.eplus_root,
+                begin_month=begin_month,
+                begin_day=begin_day,
+                role_map=catalog,
+                timesteps_per_hour=bundle.timesteps_per_hour,
+                energyplus_version=bundle.energyplus_version,
+            )
+            expanded_text = idf.read_text(encoding="utf-8")
+            ahu_ids = [a["id"] for a in (layout or {}).get("ahus", [])]
+            catalog = patch_catalog_from_expanded_idf(expanded_text, catalog, ahu_ids=ahu_ids)
         version = _energyplus_version(eplus_exe)
         capabilities = dict(DEFAULT_CAPABILITIES)
+        capabilities.update(bundle.capabilities_overlay)
         capabilities.update(
             {
                 "model_id": model_id,
@@ -102,8 +125,15 @@ class SessionManager:
                 "timestep_minutes": bundle.timestep_minutes,
                 "warmup_typical_steps": TYPICAL_WARMUP_STEPS_TO_START_AT,
                 "session_create_may_exceed_seconds": 120,
+                "bundle_kind": bundle.bundle_kind,
             }
         )
+        if bundle.object_map_path and bundle.object_map_path.is_file():
+            obj = json.loads(bundle.object_map_path.read_text(encoding="utf-8"))
+            if obj.get("equipment_counts"):
+                capabilities["equipment_counts"] = obj["equipment_counts"]
+            if obj.get("source"):
+                capabilities["source_provenance"] = obj["source"]
         info = SessionInfo(
             session_id=session_id,
             model_id=model_id,
@@ -114,11 +144,16 @@ class SessionManager:
             capabilities=capabilities,
             warmup_typical_steps=TYPICAL_WARMUP_STEPS_TO_START_AT,
         )
-        required_roles = {
-            "rtu-1.oa_damper_command",
-            "rtu-1.cooling_availability_command",
-            "rtu-1.heating_availability_command",
-        }
+        if bundle.required_binding_roles:
+            required_roles = set(bundle.required_binding_roles)
+        elif bundle.bundle_kind == "energyplus_example":
+            required_roles = {"plant.chw_supply_temp_sp"}
+        else:
+            required_roles = {
+                "rtu-1.oa_damper_command",
+                "rtu-1.cooling_availability_command",
+                "rtu-1.heating_availability_command",
+            }
         engine = CosimEngine(
             energyplus_root=self.eplus_root,
             catalog=catalog,
@@ -161,11 +196,13 @@ class SessionManager:
 
 
 def _resolve_weather(bundle: ModelBundle, weather_dir: Path) -> Path:
-    from models.generic_office.weather import ensure_madison_tmy3
+    from models.generic_office.weather import ensure_denver_intl_tmy3, ensure_madison_tmy3
 
     kind = bundle.weather.get("kind", "madison_tmy3")
     if kind == "madison_tmy3":
         return ensure_madison_tmy3(weather_dir)
+    if kind == "denver_intl_tmy3":
+        return ensure_denver_intl_tmy3(weather_dir)
     raise ValueError(f"unsupported weather kind {kind!r} in bundle {bundle.model_id}")
 
 

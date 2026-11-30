@@ -2,12 +2,55 @@
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from pathlib import Path
 
 from app.cosim.idf_version import read_idf_version, transition_idf_to_version
 from app.cosim.schemas import IoPoint
+
+
+def prepare_cosim_idf_from_source(
+    source_idf: Path,
+    object_map_path: Path | None,
+    out_dir: Path,
+    *,
+    epw: Path,
+    energyplus_exe: Path,
+    eplus_root: Path,
+    begin_month: int,
+    begin_day: int,
+    timesteps_per_hour: int = 60,
+    energyplus_version: str = "26.1",
+) -> tuple[Path, Path]:
+    """Patch a committed example IDF for live plant co-simulation (no HVACTemplate expand)."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    template_idf = out_dir / "cosim_template.idf"
+    template_idf.write_bytes(source_idf.read_bytes())
+    version_dir = out_dir / "version_transition"
+    upgraded_template, version_log = transition_idf_to_version(
+        template_idf,
+        version_dir,
+        target_version=energyplus_version,
+        energyplus_exe=energyplus_exe,
+        eplus_root=eplus_root,
+    )
+    if upgraded_template != template_idf:
+        template_idf = upgraded_template
+    text = template_idf.read_text(encoding="utf-8")
+    if read_idf_version(template_idf) != energyplus_version:
+        raise RuntimeError(
+            f"IDF version after transition is {read_idf_version(template_idf)!r}, expected {energyplus_version!r}; "
+            f"log={version_log}"
+        )
+    text = _patch_timestep(text, timesteps_per_hour)
+    text = _patch_run_period(text, begin_month, begin_day)
+    text = _append_output_requests(text, plant=True)
+    text = _wire_plant_cosim_schedules(text, object_map_path)
+    final = out_dir / "cosim_patched.idf"
+    final.write_text(text, encoding="utf-8")
+    return final, epw
 
 
 def prepare_cosim_idf(
@@ -53,7 +96,7 @@ def prepare_cosim_idf(
         )
     text = _patch_timestep(text, timesteps_per_hour)
     text = _patch_run_period(text, begin_month, begin_day)
-    text = _append_output_requests(text)
+    text = _append_output_requests(text, plant=False)
     patched = out_dir / "cosim_patched.idf"
     patched.write_text(text, encoding="utf-8")
 
@@ -118,7 +161,7 @@ def _patch_run_period(text: str, begin_month: int, begin_day: int) -> str:
     )
 
 
-def _append_output_requests(text: str) -> str:
+def _append_output_requests(text: str, *, plant: bool) -> str:
     extras = [
         "Output:Variable,*,Fan Electric Power,timestep;",
         "Output:Variable,*,Fan Part Load Ratio,timestep;",
@@ -130,7 +173,60 @@ def _append_output_requests(text: str) -> str:
         "Output:Variable,*,Zone Mean Air Temperature,timestep;",
         "Output:Variable,*,Pump Electric Power,timestep;",
     ]
+    if plant:
+        extras.extend(
+            [
+                "Output:Variable,*,Chiller Electric Power,timestep;",
+                "Output:Variable,*,Chiller Part Load Ratio,timestep;",
+                "Output:Variable,*,Chiller Evaporator Cooling Rate,timestep;",
+                "Output:Variable,*,Cooling Tower Fan Electric Power,timestep;",
+                "Output:Variable,*,Cooling Tower Fan Ratio,timestep;",
+                "Output:Variable,*,Pump Part Load Ratio,timestep;",
+                "Output:Variable,*,Site Outdoor Air Wetbulb Temperature,timestep;",
+            ]
+        )
     return text.rstrip() + "\n\n! Co-sim outputs\n" + "\n".join(extras) + "\n"
+
+
+def _wire_plant_cosim_schedules(text: str, object_map_path: Path | None) -> str:
+    if object_map_path is None or not object_map_path.is_file():
+        return text
+    object_map = json.loads(object_map_path.read_text(encoding="utf-8"))
+    chw = object_map.get("chilled_water_plant") or {}
+    chw_sched = chw.get("cosim_chw_supply_sp_schedule", "cosim_chw_supply_sp")
+    cw_sched = chw.get("cosim_cw_supply_sp_schedule", "cosim_cw_supply_sp")
+    legacy_chw = chw.get("legacy_schedule_name") or "CW-Loop-Temp-Schedule"
+    legacy_cw = "Tower-Loop-Temp-Schedule"
+    extra = (
+        f"\n\n! Co-sim plant setpoint schedules\n"
+        f"Schedule:Constant,\n  {chw_sched},\n  Temperature,\n  6.7;\n"
+        f"Schedule:Constant,\n  {cw_sched},\n  Temperature,\n  21.1;\n"
+    )
+    if chw_sched not in text:
+        text = text.rstrip() + extra
+    text = _retarget_setpoint_manager_schedule(
+        text, "CoolSys1 Loop Setpoint Manager", chw_sched, legacy_chw
+    )
+    text = _retarget_setpoint_manager_schedule(
+        text, "TowerWaterSystem Loop Setpoint Manager", cw_sched, legacy_cw
+    )
+    text = _retarget_setpoint_manager_schedule(
+        text, "CoolSys1 Loop Plant Demand Inlet Setpoint Manager", chw_sched, legacy_chw
+    )
+    return text
+
+
+def _retarget_setpoint_manager_schedule(
+    text: str, manager_name: str, new_schedule: str, legacy_schedule: str
+) -> str:
+    marker = f"SetpointManager:Scheduled,\n  {manager_name},"
+    idx = text.find(marker)
+    if idx < 0:
+        return text
+    block_end = text.find("\n\n", idx)
+    block = text[idx : block_end if block_end > 0 else idx + 800]
+    updated = block.replace(legacy_schedule, new_schedule, 1)
+    return text[:idx] + updated + text[idx + len(block) :]
 
 
 def _wire_vav_min_fraction_schedules(text: str, role_map: list[IoPoint]) -> str:

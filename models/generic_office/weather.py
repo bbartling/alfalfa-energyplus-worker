@@ -73,6 +73,32 @@ def madison_design_day_objects(ddy_path: Path) -> str:
     return "\n\n".join(blocks) + "\n"
 
 
+DENVER_EPW = "USA_CO_Denver.Intl.AP.725650_TMY3.epw"
+DENVER_S3 = (
+    "https://energyplus-weather.s3.amazonaws.com/north_and_central_america_wmo_region_4/"
+    "USA/CO/USA_CO_Denver.Intl.AP.725650_TMY3/USA_CO_Denver.Intl.AP.725650_TMY3.epw"
+)
+
+
+def _denver_epw_valid(path: Path) -> bool:
+    if not path.is_file():
+        return False
+    line = _epw_location_line(path)
+    return "725650" in line and "Denver" in line
+
+
+def ensure_denver_intl_tmy3(weather_dir: Path) -> Path:
+    out = weather_dir / DENVER_EPW
+    if _denver_epw_valid(out):
+        return out
+    weather_dir.mkdir(parents=True, exist_ok=True)
+    with urllib.request.urlopen(DENVER_S3, timeout=120) as response:
+        out.write_bytes(response.read())
+    if not _denver_epw_valid(out):
+        raise RuntimeError(f"downloaded EPW failed Denver validation: {out}")
+    return out
+
+
 def ensure_madison_tmy3(weather_dir: Path) -> Path:
     """Install the real Madison TMY3 EPW under the EnergyPlus WeatherData directory."""
     out = weather_dir / MADISON_TMY3

@@ -5,6 +5,6 @@
 - Qualified stack: EnergyPlus **26.1.0-6f2e40d102** (see `Dockerfile.cosim`, CI `cosim-live` job).
 - HTTP contract: `docs/cosim-http-contract.md` (`cosim-http/1.0`).
 - Keep `nf_bridge` disabled for co-sim corrective work; no BACnet station writes.
-- Regenerate bundle maps: `python tools/export_cosim_role_map.py <model_id>`.
+- Regenerate bundle maps: `python tools/export_cosim_role_map.py <model_id>` (ACME); `python tools/export_plant_cosim_maps.py <model_id> <idf>` (example plant).
 - Unit tests: `pytest -m 'not cosim_live and not energyplus'`.
 - Live integration: `pytest -m cosim_live` with `ENERGYPLUS_ROOT` set.
