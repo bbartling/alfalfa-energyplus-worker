@@ -128,12 +128,27 @@ def prepare_cosim_idf(
 
 
 def _patch_timestep(text: str, steps_per_hour: int) -> str:
+    # Matches the multi-line form and the one-line form (``Timestep,4;``) EnergyPlus examples use.
     return re.sub(
-        r"(?im)^(Timestep,\s*\n\s*)\d+",
+        r"(?im)^(\s*Timestep,\s*)\d+",
         rf"\g<1>{steps_per_hour}",
         text,
         count=1,
     )
+
+
+def _object_spans(text: str, class_name: str) -> list[tuple[int, int]]:
+    """(start, end) offsets of every ``class_name`` object; the end is just past its terminating ``;`` line."""
+    spans: list[tuple[int, int]] = []
+    for match in re.finditer(rf"(?im)^[ \t]*{re.escape(class_name)}\s*,", text):
+        pos = match.start()
+        offset = pos
+        for line in text[pos:].splitlines(keepends=True):
+            offset += len(line)
+            if ";" in line.split("!")[0]:
+                break
+        spans.append((pos, offset))
+    return spans
 
 
 def _patch_run_period(text: str, begin_month: int, begin_day: int) -> str:
@@ -153,17 +168,25 @@ def _patch_run_period(text: str, begin_month: int, begin_day: int) -> str:
         f"  Yes,                                   !- Use Weather File Rain Indicators\n"
         f"  Yes;                                   !- Use Weather File Snow Indicators\n"
     )
-    return re.sub(
-        r"(?im)RunPeriod,\s*\n[\s\S]*?Yes;\s*!-[^\n]*\n",
-        block,
-        text,
-        count=1,
-    )
+    # Replace every RunPeriod with the single co-sim day. Example IDFs often carry several run periods; leaving
+    # the others in makes EnergyPlus continue into them after the co-sim day (the clock jumps to another date).
+    spans = _object_spans(text, "RunPeriod")
+    if not spans:
+        return text.rstrip() + "\n\n" + block
+    out = []
+    last = 0
+    for i, (start, end) in enumerate(spans):
+        out.append(text[last:start])
+        if i == 0:
+            out.append(block)
+        last = end
+    out.append(text[last:])
+    return "".join(out)
 
 
 def _append_output_requests(text: str, *, plant: bool) -> str:
     extras = [
-        "Output:Variable,*,Fan Electric Power,timestep;",
+        "Output:Variable,*,Fan Electricity Rate,timestep;",
         "Output:Variable,*,Fan Part Load Ratio,timestep;",
         "Output:Variable,*,Fan Air Mass Flow Rate,timestep;",
         "Output:Variable,*,Air System Outdoor Air Flow Fraction,timestep;",
@@ -172,15 +195,15 @@ def _append_output_requests(text: str, *, plant: bool) -> str:
         "Output:Variable,*,System Node Standard Density Volume Flow Rate,timestep;",
         "Output:Variable,*,System Node Temperature,timestep;",
         "Output:Variable,*,Zone Mean Air Temperature,timestep;",
-        "Output:Variable,*,Pump Electric Power,timestep;",
+        "Output:Variable,*,Pump Electricity Rate,timestep;",
     ]
     if plant:
         extras.extend(
             [
-                "Output:Variable,*,Chiller Electric Power,timestep;",
+                "Output:Variable,*,Chiller Electricity Rate,timestep;",
                 "Output:Variable,*,Chiller Part Load Ratio,timestep;",
                 "Output:Variable,*,Chiller Evaporator Cooling Rate,timestep;",
-                "Output:Variable,*,Cooling Tower Fan Electric Power,timestep;",
+                "Output:Variable,*,Cooling Tower Fan Electricity Rate,timestep;",
                 "Output:Variable,*,Cooling Tower Fan Ratio,timestep;",
                 "Output:Variable,*,Pump Part Load Ratio,timestep;",
                 "Output:Variable,*,Site Outdoor Air Wetbulb Temperature,timestep;",
@@ -220,14 +243,24 @@ def _wire_plant_cosim_schedules(text: str, object_map_path: Path | None) -> str:
 def _retarget_setpoint_manager_schedule(
     text: str, manager_name: str, new_schedule: str, legacy_schedule: str
 ) -> str:
-    marker = f"SetpointManager:Scheduled,\n  {manager_name},"
-    idx = text.find(marker)
-    if idx < 0:
-        return text
-    block_end = text.find("\n\n", idx)
-    block = text[idx : block_end if block_end > 0 else idx + 800]
-    updated = block.replace(legacy_schedule, new_schedule, 1)
-    return text[:idx] + updated + text[idx + len(block) :]
+    """Point one SetpointManager:Scheduled at ``new_schedule``.
+
+    Matches the object by name whatever its indentation and field comments (EnergyPlus example files indent
+    with four spaces and comment every field). Returns the text unchanged when the manager is absent.
+    """
+    for start, end in _object_spans(text, "SetpointManager:Scheduled"):
+        block = text[start:end]
+        fields = [line.split("!")[0].strip().rstrip(",;").strip() for line in block.splitlines()[1:]]
+        if not fields or fields[0].lower() != manager_name.lower():
+            continue
+        updated = re.sub(
+            rf"(?im)^(\s*){re.escape(legacy_schedule)}(\s*[,;])",
+            lambda m: f"{m.group(1)}{new_schedule}{m.group(2)}",
+            block,
+            count=1,
+        )
+        return text[:start] + updated + text[end:]
+    return text
 
 
 def _wire_vav_min_fraction_schedules(text: str, role_map: list[IoPoint]) -> str:

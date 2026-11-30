@@ -86,6 +86,9 @@ class CosimEngine:
     _pending_actuators: dict[str, float | None] = field(default_factory=dict)
     _last_resets: list[str] = field(default_factory=list)
     _binding_errors: list[str] = field(default_factory=list)
+    unresolved_actuators: set[str] = field(default_factory=set)
+    _node_setpoint_roles: set[str] = field(default_factory=set)
+    _follower_handles: dict[str, list[int]] = field(default_factory=dict)
     _step_command_latched: bool = False
     _step_packet_emitted: bool = False
     _cosim_moment: tuple[int, ...] = field(default_factory=tuple)
@@ -145,6 +148,9 @@ class CosimEngine:
         )
         self._api.runtime.callback_after_predictor_before_hvac_managers(
             self._state, self._on_before_hvac
+        )
+        self._api.runtime.callback_after_predictor_after_hvac_managers(
+            self._state, self._on_after_hvac_managers
         )
         for point in self.catalog:
             if point.binding_kind == "variable" and point.energyplus_variable:
@@ -222,8 +228,8 @@ class CosimEngine:
         packet = LiveStepPacket(
             step_index=self._step_index,
             command_id=self._current_command_id,
-            commands_applied=dict(self._actuators_for_timestep),
-            applied_at_step_index=self._step_index if self._actuators_for_timestep else None,
+            commands_applied=self._applied_commands(),
+            applied_at_step_index=self._step_index if self._applied_commands() else None,
             completed_at_step_index=self._step_index,
             sim_time={"year": year, "month": month, "day": day, "hour": hour, "minute": minute},
             warmup=warmup,
@@ -234,6 +240,42 @@ class CosimEngine:
         self._out_q.put(packet)
         self._step_packet_emitted = True
         self._step_index += 1
+
+    def _on_after_hvac_managers(self, state) -> None:  # noqa: ANN001
+        """Re-assert node setpoint overrides after the setpoint managers ran this timestep."""
+        if not self._handles_ready.is_set() or not self._node_setpoint_roles:
+            return
+        for role_id, value in self._owned_actuator_values.items():
+            if role_id not in self._node_setpoint_roles:
+                continue
+            self._override_node_setpoint(state, role_id, value)
+
+    def _override_node_setpoint(self, state, role_id: str, value: float) -> None:  # noqa: ANN001
+        """Set a node setpoint and shift its MixedAir followers by the same amount.
+
+        Values read here are what the setpoint managers wrote this timestep, so the followers keep the
+        manager's fan-heat offset from the reference node.
+        """
+        api = self._api
+        handle = self._actuator_handles[role_id]
+        manager_value = float(api.exchange.get_actuator_value(state, handle))
+        delta = value - manager_value
+        api.exchange.set_actuator_value(state, handle, value)
+        for fh in self._follower_handles.get(role_id, []):
+            follower_value = float(api.exchange.get_actuator_value(state, fh))
+            api.exchange.set_actuator_value(state, fh, follower_value + delta)
+
+    def _reset_followers(self, state, role_id: str) -> None:  # noqa: ANN001
+        for fh in self._follower_handles.get(role_id, []):
+            self._api.exchange.reset_actuator(state, fh)
+
+    def _applied_commands(self) -> dict[str, float | None]:
+        """Commands from this step's batch that reached a resolved actuator."""
+        return {
+            role_id: value
+            for role_id, value in self._actuators_for_timestep.items()
+            if role_id not in self.unresolved_actuators
+        }
 
     def _init_handles(self, state) -> None:  # noqa: ANN001
         api = self._api
@@ -255,7 +297,20 @@ class CosimEngine:
                 )
                 if handle != -1:
                     self._actuator_handles[point.role_id] = handle
+                    if point.actuator_component == "System Node Setpoint":
+                        self._node_setpoint_roles.add(point.role_id)
+                        followers = []
+                        for node in point.follower_setpoint_nodes or []:
+                            fh = api.exchange.get_actuator_handle(
+                                state, "System Node Setpoint", point.actuator_control, node
+                            )
+                            if fh != -1:
+                                followers.append(fh)
+                            else:
+                                log.warning("missing follower setpoint node %s for %s", node, point.role_id)
+                        self._follower_handles[point.role_id] = followers
                 else:
+                    self.unresolved_actuators.add(point.role_id)
                     log.warning(
                         "missing actuator %s / %s / %s for %s",
                         point.actuator_component,
@@ -274,6 +329,7 @@ class CosimEngine:
                 continue
             if value is None:
                 api.exchange.reset_actuator(state, handle)
+                self._reset_followers(state, role_id)
                 self._owned_actuators.discard(role_id)
                 self._owned_actuator_values.pop(role_id, None)
                 self._last_resets.append(role_id)
@@ -291,6 +347,7 @@ class CosimEngine:
             if handle is None or handle == -1:
                 continue
             api.exchange.reset_actuator(state, handle)
+            self._reset_followers(state, role_id)
             self._last_resets.append(role_id)
         self._owned_actuators.clear()
         self._owned_actuator_values.clear()

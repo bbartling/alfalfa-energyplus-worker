@@ -132,6 +132,10 @@ Queued values apply at the next `step` (or on the same request if actuators are 
 
 **Partial unknown batch:** entire write is rejected with 422 (no silent drop of unknown ids).
 
+**Unresolved actuator:** a writable role whose EnergyPlus actuator handle did not resolve in this session is listed in `GET /v1/sessions/{id}/io` → `unresolved_actuators`. Writes to it are rejected with 422 (`unresolved_actuator`) once handles are initialized, and it is never reported in a step's `commands_applied`.
+
+**Supply air temperature setpoint (`<ahu>.supply_air_temp_setpoint`):** bound to the EMS `System Node Setpoint` / `Temperature Setpoint` actuator on the node the air loop's warmest-zone SAT manager controls (resolved from the expanded IDF). A value overrides that manager's setpoint for the step; `null` hands control back to the manager. EnergyPlus has no EMS actuator on the manager itself.
+
 `role_id` in both envelopes refers to **this server’s bundle `role_map.json` ids** (e.g. `rtu-1.oa_damper_command`), not necessarily the Open-FDD command name strings the plugin uses internally when talking to its own reference server. The bridge (`nf_bridge/cosim_adapter.py`) translates station/Open-FDD names to the live API shape.
 
 ### Outputs (last completed step)
