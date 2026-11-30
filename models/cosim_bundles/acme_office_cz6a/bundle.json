@@ -11,6 +11,8 @@
   },
   "run_period": {
     "begin_month": 7,
-    "begin_day": 21
+    "begin_day": 21,
+    "operational_start_hour": 12,
+    "operational_start_minute": 0
   }
 }

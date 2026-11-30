@@ -39,13 +39,24 @@ class CosimSession:
     engine: CosimEngine
     thread: threading.Thread | None = None
     work_dir: Path = field(default_factory=Path)
+    epw_path: Path = field(default_factory=Path)
     last_outputs: list[OutputPoint] = field(default_factory=list)
+    last_simulation_time: str | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
-    def step(self, actuators: dict[str, float | None] | None = None, *, timeout_s: float = 900) -> StepResult:
-        packet = self.engine.step(actuators, timeout_s=timeout_s)
+    def step(
+        self,
+        actuators: dict[str, float | None] | None = None,
+        *,
+        request_command_id: str | None = None,
+        timeout_s: float = 900,
+    ) -> StepResult:
+        packet = self.engine.step(
+            actuators, request_command_id=request_command_id, timeout_s=timeout_s
+        )
         result = _packet_to_result(self.session_id, packet, self.bundle.timestep_minutes)
         self.last_outputs = result.outputs
+        self.last_simulation_time = result.simulation_time
         return result
 
     def stop(self) -> None:
@@ -116,6 +127,13 @@ class SessionManager:
             ahu_ids = [a["id"] for a in (layout or {}).get("ahus", [])]
             catalog = patch_catalog_from_expanded_idf(expanded_text, catalog, ahu_ids=ahu_ids)
         version = _energyplus_version(eplus_exe)
+        op_hour = bundle.operational_start_hour
+        op_min = bundle.operational_start_minute
+        operational_start = (
+            f"{bundle.begin_month:02d}-{bundle.begin_day:02d}T{op_hour:02d}:{op_min:02d}"
+        )
+        run_period_calendar_start = f"{bundle.begin_month:02d}-{bundle.begin_day:02d}T00:00"
+        writable_roles = sorted(p.role_id for p in catalog if p.writable)
         capabilities = dict(DEFAULT_CAPABILITIES)
         capabilities.update(bundle.capabilities_overlay)
         capabilities.update(
@@ -126,6 +144,11 @@ class SessionManager:
                 "warmup_typical_steps": TYPICAL_WARMUP_STEPS_TO_START_AT,
                 "session_create_may_exceed_seconds": 120,
                 "bundle_kind": bundle.bundle_kind,
+                "run_period_calendar_start": run_period_calendar_start,
+                "operational_start_simulation_time": operational_start,
+                "writable_roles": writable_roles,
+                "vav_airflow_output_unit": "m³/s",
+                "vav_airflow_source_variable": "System Node Standard Density Volume Flow Rate",
             }
         )
         if bundle.object_map_path and bundle.object_map_path.is_file():
@@ -170,6 +193,7 @@ class SessionManager:
             engine=engine,
             thread=thread,
             work_dir=work_dir,
+            epw_path=epw,
         )
         info.status = "running"
         with self._lock:

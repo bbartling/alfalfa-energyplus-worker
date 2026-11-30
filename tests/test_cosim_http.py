@@ -40,6 +40,40 @@ def test_post_actuators_values_shape_queues_by_role_id() -> None:
     mock_engine.submit_actuators.assert_called_once_with({"rtu-1.oa_damper_command": 0.25})
 
 
+def test_put_actuators_twice_merges_via_engine() -> None:
+    mock_engine = MagicMock()
+    mock_session = MagicMock()
+    mock_session.engine = mock_engine
+    mock_session.bundle.role_map_path = ROLE_MAP
+    with patch.object(manager, "get", return_value=mock_session):
+        client = TestClient(app)
+        for value in (0.0, 1.0):
+            client.put(
+                "/v1/sessions/test-session/actuators",
+                json={
+                    "actuators": [
+                        {
+                            "role_id": "rtu-1.cooling_availability_command",
+                            "equipment_id": "rtu-1",
+                            "value": value,
+                        }
+                    ]
+                },
+            )
+    assert mock_engine.submit_actuators.call_count == 2
+
+
+def test_session_outputs_includes_last_simulation_time() -> None:
+    mock_session = MagicMock()
+    mock_session.last_simulation_time = "07-21T13:05"
+    mock_session.last_outputs = []
+    with patch.object(manager, "get", return_value=mock_session):
+        client = TestClient(app)
+        response = client.get("/v1/sessions/test-session/outputs")
+    assert response.status_code == 200
+    assert response.json()["simulation_time"] == "07-21T13:05"
+
+
 def test_put_actuators_shape_unchanged() -> None:
     mock_engine = MagicMock()
     mock_session = MagicMock()

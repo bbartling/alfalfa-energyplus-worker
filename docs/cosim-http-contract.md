@@ -24,13 +24,33 @@ Implementations MUST use these paths only (no parallel `/v1/cosim/…` API).
 
 `201` → `{ "session_id", "model_id", "status", "timestep_minutes", "engine", "capabilities", "warmup_typical_steps", … }`
 
-Session create may exceed 120s wall clock: one-time IDF build, official `IDFVersionUpdater` transitions (when needed), ExpandObjects sizing, then live startup. Clients should treat `warmup_typical_steps` (~15840 zone steps to run-period noon) as documented fast-forward cost, not a hidden timeout failure.
+Session `capabilities` include:
+
+- `run_period_calendar_start` — simulation clock at weather run-period start (typically `MM-DDT00:00` on the bundle day).
+- `operational_start_simulation_time` — documented functional-test start (e.g. `07-21T12:00` noon on the run-period day, after fast-forward).
+- `writable_roles` — bundle `role_id`s with live EnergyPlus actuators (includes per-VAV `min_flow_fraction`, RTU coil availability, OA damper, supply fan, optional `supply_air_temp_setpoint`, etc.).
+- `vav_airflow_output_unit` / `vav_airflow_source_variable` — volumetric airflow outputs use **`System Node Standard Density Volume Flow Rate`** (m³/s), not raw mass flow.
+
+Session create may exceed 120s wall clock: one-time IDF build, official `IDFVersionUpdater` transitions (when needed), ExpandObjects sizing, then live startup. Clients should treat `warmup_typical_steps` (~15840 zone steps to `operational_start_simulation_time`) as documented fast-forward cost, not a hidden timeout failure.
 
 ### Step (release one held timestep)
 
 `POST /v1/sessions/{session_id}/step`
 
-Optional body: same shape as **documented** actuators (`actuators` array), applied for this step only.
+Optional body:
+
+```json
+{
+  "request_command_id": "client-step-token",
+  "actuators": [
+    { "role_id": "rtu-1.oa_damper_command", "value": 0.0 }
+  ]
+}
+```
+
+`request_command_id` is echoed on the response when supplied; the server generates a UUID only when omitted. **One step request advances exactly one zone timestep** (the held clock releases once).
+
+Actuator queues: `PUT`/`POST` … `/actuators` **merge** into the pending batch per `role_id` (later writes override the same role). Step body actuators merge with any pending queue for that step only.
 
 `200` → simulation timestamp fields plus:
 
@@ -98,7 +118,7 @@ Queued values apply at the next `step` (or on the same request if actuators are 
 
 ### Outputs (last completed step)
 
-`GET /v1/sessions/{session_id}/outputs` — same `outputs` array as the latest step response.
+`GET /v1/sessions/{session_id}/outputs` — same `outputs` array as the latest step response, plus non-null `simulation_time` (`MM-DDTHH:MM`) from the last completed step when available.
 
 ### Stop
 

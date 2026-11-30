@@ -19,12 +19,29 @@ log = logging.getLogger(__name__)
 AIR_DENSITY = 1.2  # kg/m³, approximate at room temperature
 WATER_DENSITY = 1000.0
 KW_PER_TON = 3.5168528420666667
+HW_TEMP_PLAUSIBLE_MIN_C = 5.0
+HW_TEMP_PLAUSIBLE_MAX_C = 120.0
+
+
+def _is_volumetric_airflow_point(point: IoPoint) -> bool:
+    if point.unit != "m³/s":
+        return False
+    if point.role_id.endswith((".airflow", ".supply_airflow")):
+        return True
+    return "airflow" in point.role_id
+
+
+def _plausible_hw_temp_c(value: float | None) -> bool:
+    if value is None:
+        return False
+    return HW_TEMP_PLAUSIBLE_MIN_C <= value <= HW_TEMP_PLAUSIBLE_MAX_C
 
 
 @dataclass
 class StepCommand:
     command_id: str
     actuators: dict[str, float | None]
+    request_command_id: str | None = None
     stop: bool = False
 
 
@@ -109,7 +126,7 @@ class CosimEngine:
         return thread
 
     def _on_before_hvac(self, state) -> None:  # noqa: ANN001
-        """Apply all pending actuators before HVAC managers consume them."""
+        """Hold the zone clock until the client steps, then apply actuators before HVAC."""
         api = self._api
         if not api.exchange.api_data_fully_ready(state):
             return
@@ -117,6 +134,20 @@ class CosimEngine:
             return
         if not self._handles_ready.is_set():
             return
+        if not self._step_command_latched:
+            try:
+                cmd = self._cmd_q.get(timeout=3600)
+            except queue.Empty:
+                api.runtime.stop_simulation(state)
+                return
+            if cmd.stop:
+                self._release_all(state)
+                self._stop_requested = True
+                api.runtime.stop_simulation(state)
+                return
+            self._current_command_id = cmd.command_id
+            self._actuators_for_timestep = dict(cmd.actuators)
+            self._step_command_latched = True
         if self._actuators_for_timestep:
             self._last_resets = []
             self._apply_actuators(state, self._actuators_for_timestep)
@@ -166,18 +197,7 @@ class CosimEngine:
             unresolved_bindings=list(self._binding_errors),
         )
         self._out_q.put(packet)
-        try:
-            cmd = self._cmd_q.get(timeout=3600)
-        except queue.Empty:
-            api.runtime.stop_simulation(state)
-            return
-        if cmd.stop:
-            self._release_all(state)
-            self._stop_requested = True
-            api.runtime.stop_simulation(state)
-            return
-        self._current_command_id = cmd.command_id
-        self._actuators_for_timestep = dict(cmd.actuators)
+        self._step_command_latched = False
         self._step_index += 1
 
     def _init_handles(self, state) -> None:  # noqa: ANN001
@@ -258,13 +278,24 @@ class CosimEngine:
                                 if point.default_provenance == ValueProvenance.energyplus_report
                                 else ValueProvenance.energyplus_live
                             )
-                        if val is not None and point.unit == "m³/s" and point.energyplus_variable == "System Node Mass Flow Rate":
-                            density = WATER_DENSITY if "chw" in point.role_id or "condenser" in point.role_id or "plant.chw" in point.role_id else AIR_DENSITY
-                            val = val / density
-                            transform_note = f"mass_flow_kg_s / {density} -> m³/s"
-                        elif "airflow" in point.role_id and val is not None and point.unit == "m³/s":
-                            val = val / AIR_DENSITY
-                            transform_note = f"mass_flow_kg_s / {AIR_DENSITY} -> m³/s"
+                        if (
+                            val is not None
+                            and point.unit == "m³/s"
+                            and point.energyplus_variable == "System Node Mass Flow Rate"
+                        ):
+                            if _is_volumetric_airflow_point(point):
+                                val = val / AIR_DENSITY
+                                transform_note = f"mass_flow_kg_s / {AIR_DENSITY} -> m³/s"
+                            elif "chw" in point.role_id or "condenser" in point.role_id or "plant.chw" in point.role_id:
+                                val = val / WATER_DENSITY
+                                transform_note = f"mass_flow_kg_s / {WATER_DENSITY} -> m³/s"
+                        elif (
+                            val is not None
+                            and _is_volumetric_airflow_point(point)
+                            and point.energyplus_variable
+                            == "System Node Standard Density Volume Flow Rate"
+                        ):
+                            transform_note = "standard_density_volume_flow_rate_m3_s"
                         if point.role_id.endswith(".fan_power") and val is not None:
                             derived_power[point.equipment_id or ""] = val
                         if point.role_id.endswith(".fan_speed") and val is not None:
@@ -284,6 +315,14 @@ class CosimEngine:
                 if val is None and prov != ValueProvenance.missing:
                     quality = ValueQuality.missing
                     prov = ValueProvenance.missing
+                if point.role_id.startswith("plant.hw_") and val is not None:
+                    if not _plausible_hw_temp_c(val):
+                        quality = ValueQuality.unsupported
+                        prov = ValueProvenance.missing
+                        transform_note = (
+                            "plant loop inactive or node temperature unavailable in this run period"
+                        )
+                        val = None
             elif point.binding_kind == "synthetic":
                 if point.role_id.endswith(".fan_status"):
                     power = derived_power.get(point.equipment_id or "", 0.0)
@@ -332,26 +371,32 @@ class CosimEngine:
         return values
 
     def submit_actuators(self, values: dict[str, float | None]) -> None:
-        self._pending_actuators = dict(values)
+        self._pending_actuators.update(values)
 
-    def step(self, actuators: dict[str, float | None] | None = None, *, timeout_s: float = 900) -> LiveStepPacket:
+    def step(
+        self,
+        actuators: dict[str, float | None] | None = None,
+        *,
+        request_command_id: str | None = None,
+        timeout_s: float = 900,
+    ) -> LiveStepPacket:
         merged = dict(self._pending_actuators)
         if actuators:
             merged.update(actuators)
-        command_id = str(uuid.uuid4())
-        self._cmd_q.put(StepCommand(command_id=command_id, actuators=merged))
+        observation_id = str(uuid.uuid4())
+        client_token = request_command_id or observation_id
+        self._cmd_q.put(
+            StepCommand(
+                command_id=observation_id,
+                actuators=merged,
+                request_command_id=client_token,
+            )
+        )
         self._pending_actuators = {}
-        attempts = 0
-        while attempts < 4:
-            item = self._out_q.get(timeout=timeout_s)
-            if isinstance(item, Exception):
-                raise item
-            if not merged or item.commands_applied == merged:
-                return replace(item, request_command_id=command_id)
-            # Advance one held timestep when client queued new actuators: wait for matching application.
-            self._cmd_q.put(StepCommand(command_id=str(uuid.uuid4()), actuators=merged))
-            attempts += 1
-        raise TimeoutError(f"step did not observe applied commands {merged!r} within {attempts} timesteps")
+        item = self._out_q.get(timeout=timeout_s)
+        if isinstance(item, Exception):
+            raise item
+        return replace(item, request_command_id=client_token)
 
     def reset_owned_actuators(self) -> list[str]:
         """Queue release (null) for every owned override; applied on next step."""

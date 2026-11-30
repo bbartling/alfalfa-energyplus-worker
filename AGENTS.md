@@ -8,3 +8,4 @@
 - Regenerate bundle maps: `python tools/export_cosim_role_map.py <model_id>` (ACME); `python tools/export_plant_cosim_maps.py <model_id> <idf>` (example plant).
 - Unit tests: `pytest -m 'not cosim_live and not energyplus'`.
 - Live integration: `pytest -m cosim_live` with `ENERGYPLUS_ROOT` set.
+- Co-sim defect fixes (2025-11): coil availability IDF prep must wire **TwoSpeed** DX coils (not only `SingleSpeed`); `PUT` actuators merge; one `step` = one zone timestep; `GET …/outputs` returns `simulation_time`; VAV airflow reads standard-density volumetric flow (m³/s).

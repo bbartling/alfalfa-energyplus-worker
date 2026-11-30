@@ -19,6 +19,7 @@ from app.cosim.schemas import (
     PluginActuatorWrite,
     SessionCreate,
     SessionInfo,
+    StepRequest,
     StepResult,
     actuators_to_dict,
     values_to_dict,
@@ -144,24 +145,29 @@ def write_actuators_post(session_id: str, body: PluginActuatorWrite) -> dict:
 
 
 @app.post("/v1/sessions/{session_id}/step", response_model=StepResult)
-def step_session(session_id: str, body: ActuatorWrite | None = None) -> StepResult:
+def step_session(session_id: str, body: StepRequest | ActuatorWrite | None = None) -> StepResult:
     try:
         session = manager.get(session_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="session not found") from exc
     values: dict[str, float | None] | None = None
-    if body and body.actuators:
-        pending = actuators_to_dict(body.actuators)
-        catalog = load_role_map(session.bundle.role_map_path)
-        accepted, rejected = validate_actuator_writes(pending, catalog, strict_unknown=True)
-        if rejected:
-            raise HTTPException(
-                status_code=422,
-                detail={"rejected": [r.model_dump() for r in rejected]},
-            )
-        values = accepted
+    request_command_id: str | None = None
+    if body is not None:
+        actuators = body.actuators
+        if actuators:
+            pending = actuators_to_dict(actuators)
+            catalog = load_role_map(session.bundle.role_map_path)
+            accepted, rejected = validate_actuator_writes(pending, catalog, strict_unknown=True)
+            if rejected:
+                raise HTTPException(
+                    status_code=422,
+                    detail={"rejected": [r.model_dump() for r in rejected]},
+                )
+            values = accepted
+        if isinstance(body, StepRequest):
+            request_command_id = body.request_command_id
     try:
-        return session.step(values)
+        return session.step(values, request_command_id=request_command_id)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
@@ -173,9 +179,7 @@ def session_outputs(session_id: str) -> dict:
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="session not found") from exc
     outputs: list[OutputPoint] = session.last_outputs
-    sim_time = None
-    if session.info:
-        sim_time = None
+    sim_time = session.last_simulation_time
     return {
         "session_id": session_id,
         "simulation_time": sim_time,

@@ -169,6 +169,7 @@ def _append_output_requests(text: str, *, plant: bool) -> str:
         "Output:Variable,*,Air System Outdoor Air Flow Fraction,timestep;",
         "Output:Variable,*,Air Terminal Damper Position,timestep;",
         "Output:Variable,*,System Node Mass Flow Rate,timestep;",
+        "Output:Variable,*,System Node Standard Density Volume Flow Rate,timestep;",
         "Output:Variable,*,System Node Temperature,timestep;",
         "Output:Variable,*,Zone Mean Air Temperature,timestep;",
         "Output:Variable,*,Pump Electric Power,timestep;",
@@ -274,6 +275,21 @@ def _retarget_vav_min_flow_terminal(text: str, terminal_name: str, schedule_name
     return text[:idx] + "".join(out) + text[idx + consumed :]
 
 
+_COOLING_COIL_TYPES = (
+    "Coil:Cooling:DX:SingleSpeed",
+    "Coil:Cooling:DX:TwoSpeed",
+    "Coil:Cooling:DX:TwoSpeedWithHumidityControl",
+    "Coil:Cooling:DX:VariableSpeed",
+    "CoilSystem:Cooling:DX",
+)
+
+_HEATING_COIL_TYPES = (
+    "Coil:Heating:Fuel",
+    "Coil:Heating:Electric",
+    "Coil:Heating:Steam",
+)
+
+
 def _wire_coil_availability_schedules(text: str, airloop_name: str) -> str:
     """Dedicated cooling/heating availability schedules (default on) for coils-off recirc tests."""
     dx_sched = "cosim_dx_cooling_avail"
@@ -285,22 +301,39 @@ def _wire_coil_availability_schedules(text: str, airloop_name: str) -> str:
     )
     if dx_sched not in text:
         text = text.rstrip() + extra
-    text = _set_coil_availability_schedule(
-        text, "Coil:Cooling:DX:SingleSpeed", airloop_name, dx_sched
-    )
-    text = _set_coil_availability_schedule(text, "Coil:Heating:Fuel", airloop_name, htg_sched)
+    for object_type in _COOLING_COIL_TYPES:
+        text = _set_all_coil_availability_schedules(text, object_type, airloop_name, dx_sched)
+    for object_type in _HEATING_COIL_TYPES:
+        text = _set_all_coil_availability_schedules(text, object_type, airloop_name, htg_sched)
+    text = _wire_coil_system_child_availability(text, airloop_name, dx_sched, htg_sched)
     return text
 
 
-def _set_coil_availability_schedule(
+def _set_all_coil_availability_schedules(
     text: str, object_type: str, name_contains: str, schedule_name: str
 ) -> str:
     pattern = rf"(?is)({re.escape(object_type)},\s*\n\s*([^,;\n]+),[\s\S]*?)(\s*[^,;\n]+),\s*!-\s*Availability Schedule Name"
+    offset = 0
     for match in list(re.finditer(pattern, text)):
         coil_name = match.group(2).strip()
         if name_contains not in coil_name:
             continue
         replacement = match.group(1) + f"\n  {schedule_name},                              !- Availability Schedule Name"
-        text = text[: match.start()] + replacement + text[match.end() :]
-        break
+        start = match.start() + offset
+        end = match.end() + offset
+        text = text[:start] + replacement + text[end:]
+        offset += len(replacement) - (end - start)
+    return text
+
+
+def _wire_coil_system_child_availability(
+    text: str, airloop_name: str, cooling_sched: str, heating_sched: str
+) -> str:
+    """CoilSystem wrappers reference child coils by name; retarget any child still on FanAvailSched."""
+    for object_type, sched in (
+        ("Coil:Cooling:DX:SingleSpeed", cooling_sched),
+        ("Coil:Cooling:DX:TwoSpeed", cooling_sched),
+        ("Coil:Heating:Fuel", heating_sched),
+    ):
+        text = _set_all_coil_availability_schedules(text, object_type, airloop_name, sched)
     return text
