@@ -93,6 +93,10 @@ class UnresolvedBindingError(RuntimeError):
     """Raised when required catalog handles are missing at runtime."""
 
 
+class EngineEnded(RuntimeError):
+    """The EnergyPlus run of this engine has ended (run period finished, fatal error or stop); no more steps."""
+
+
 @dataclass
 class CosimEngine:
     energyplus_root: Path
@@ -112,6 +116,10 @@ class CosimEngine:
     _step_index: int = 0
     _stop_requested: bool = False
     _runtime_error: str | None = None
+    # Set once the EnergyPlus thread has returned, with why (exit code, exception or run period finished).
+    _run_ended: threading.Event = field(default_factory=threading.Event)
+    _end_reason: str | None = None
+    _end_failed: bool = False
     _actuators_for_timestep: dict[str, float | None] = field(default_factory=dict)
     _current_command_id: str | None = None
     _owned_actuators: set[str] = field(default_factory=set)
@@ -195,12 +203,20 @@ class CosimEngine:
         args = ["-w", str(epw), "-d", str(out_dir), str(idf)]
 
         def _run() -> None:
+            reason = "EnergyPlus run ended (run period finished)"
+            failed = False
             try:
                 exit_code = self._api.runtime.run_energyplus(self._state, args)
-                if exit_code != 0 and not self._stop_requested:
-                    self._out_q.put(RuntimeError(f"EnergyPlus exit code {exit_code}"))
+                if self._stop_requested:
+                    reason = "EnergyPlus run stopped"
+                elif exit_code != 0:
+                    reason, failed = f"EnergyPlus exit code {exit_code}", True
+                    self._out_q.put(RuntimeError(reason))
             except Exception as exc:  # noqa: BLE001
+                reason, failed = f"EnergyPlus run failed: {exc}", True
                 self._out_q.put(exc)
+            finally:
+                self._mark_ended(reason, failed)
 
         thread = threading.Thread(target=_run, name="energyplus-live", daemon=True)
         thread.start()
@@ -558,13 +574,31 @@ class CosimEngine:
     def submit_actuators(self, values: dict[str, float | None]) -> None:
         self._pending_actuators.update(values)
 
+    def _mark_ended(self, reason: str, failed: bool) -> None:
+        if not self._run_ended.is_set():
+            self._end_reason = reason
+            self._end_failed = failed
+            self._run_ended.set()
+
+    @property
+    def ended(self) -> tuple[bool, str | None, bool]:
+        """(ended, reason, failed): whether the EnergyPlus run is over, why, and whether that was an error."""
+        return self._run_ended.is_set(), self._end_reason, self._end_failed
+
+    def _raise_if_ended(self) -> None:
+        if self._run_ended.is_set() and self._out_q.empty():
+            raise EngineEnded(self._end_reason or "EnergyPlus run ended")
+
     def step(
         self,
         actuators: dict[str, float | None] | None = None,
         *,
         request_command_id: str | None = None,
         timeout_s: float = 900,
+        poll_s: float = 0.5,
     ) -> LiveStepPacket:
+        # A run that has ended never answers again: say so at once instead of waiting out the timeout.
+        self._raise_if_ended()
         merged = dict(self._pending_actuators)
         if actuators:
             merged.update(actuators)
@@ -578,7 +612,17 @@ class CosimEngine:
             )
         )
         self._pending_actuators = {}
-        item = self._out_q.get(timeout=timeout_s)
+        waited = 0.0
+        while True:
+            try:
+                item = self._out_q.get(timeout=poll_s)
+                break
+            except queue.Empty:
+                waited += poll_s
+                # The run ended while this step waited (fatal error after the step was queued, end of run period).
+                self._raise_if_ended()
+                if waited >= timeout_s:
+                    raise TimeoutError(f"no EnergyPlus step result within {timeout_s:g} s") from None
         if isinstance(item, Exception):
             raise item
         return replace(item, request_command_id=client_token)

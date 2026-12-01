@@ -51,13 +51,25 @@ class CosimSession:
         request_command_id: str | None = None,
         timeout_s: float = 900,
     ) -> StepResult:
-        packet = self.engine.step(
-            actuators, request_command_id=request_command_id, timeout_s=timeout_s
-        )
+        try:
+            packet = self.engine.step(
+                actuators, request_command_id=request_command_id, timeout_s=timeout_s
+            )
+        except Exception:
+            self.refresh_status()
+            raise
         result = _packet_to_result(self.session_id, packet, self.bundle.timestep_minutes)
         self.last_outputs = result.outputs
         self.last_simulation_time = result.simulation_time
         return result
+
+    def refresh_status(self) -> SessionInfo:
+        """Mark the session failed or ended once its EnergyPlus run is over (GET and step report it)."""
+        ended, reason, failed = self.engine.ended
+        if ended and self.info.status in ("starting", "running", "ready"):
+            self.info.status = "failed" if failed else "ended"
+            self.info.error = reason
+        return self.info
 
     def stop(self) -> None:
         self.engine.stop()
