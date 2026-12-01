@@ -147,7 +147,8 @@
       "return_air_node": "CAV_bas Supply Equipment Inlet Node",
       "mixed_air_node": "CAV_bas_OA-CAV_CoolCNode",
       "oa_controller_name": "CAV_bas_OA_Controller",
-      "supply_fan_name": "CAV_bas Fan"
+      "supply_fan_name": "CAV_bas Fan",
+      "cooling_coil_water_inlet_node": "CAV_bas_CoolCDemand Inlet Node"
     },
     {
       "equipment_id": "vav-bot-with-reheat",
@@ -156,7 +157,8 @@
       "return_air_node": "VAV_bot WITH REHEAT Supply Equipment Inlet Node",
       "mixed_air_node": "VAV_bot WITH REHEAT_OA-VAV WITH REHEAT_CoolCNode",
       "oa_controller_name": "VAV_bot WITH REHEAT_OA_Controller",
-      "supply_fan_name": "VAV_bot WITH REHEAT Fan"
+      "supply_fan_name": "VAV_bot WITH REHEAT Fan",
+      "cooling_coil_water_inlet_node": "VAV_bot WITH REHEAT_CoolCDemand Inlet Node"
     },
     {
       "equipment_id": "vav-mid-with-reheat",
@@ -165,7 +167,8 @@
       "return_air_node": "VAV_mid WITH REHEAT Supply Equipment Inlet Node",
       "mixed_air_node": "VAV_mid WITH REHEAT_OA-VAV WITH REHEAT_CoolCNode",
       "oa_controller_name": "VAV_mid WITH REHEAT_OA_Controller",
-      "supply_fan_name": "VAV_mid WITH REHEAT Fan"
+      "supply_fan_name": "VAV_mid WITH REHEAT Fan",
+      "cooling_coil_water_inlet_node": "VAV_mid WITH REHEAT_CoolCDemand Inlet Node"
     },
     {
       "equipment_id": "vav-top-with-reheat",
@@ -174,7 +177,8 @@
       "return_air_node": "VAV_top WITH REHEAT Supply Equipment Inlet Node",
       "mixed_air_node": "VAV_top WITH REHEAT_OA-VAV WITH REHEAT_CoolCNode",
       "oa_controller_name": "VAV_top WITH REHEAT_OA_Controller",
-      "supply_fan_name": "VAV_top WITH REHEAT Fan"
+      "supply_fan_name": "VAV_top WITH REHEAT Fan",
+      "cooling_coil_water_inlet_node": "VAV_top WITH REHEAT_CoolCDemand Inlet Node"
     }
   ],
   "vav_terminals": [

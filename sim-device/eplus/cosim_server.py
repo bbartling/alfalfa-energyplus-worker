@@ -280,7 +280,7 @@ def download_session_role_map(session_id: str) -> JSONResponse:
 @app.post("/v1/sessions", status_code=201, response_model=SessionInfo)
 def create_session(body: SessionCreate) -> SessionInfo:
     try:
-        session = manager.create(body.model_id, body.begin_month, body.begin_day)
+        session = manager.create(body.model_id, body.begin_month, body.begin_day, run_days=body.run_days)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:  # noqa: BLE001

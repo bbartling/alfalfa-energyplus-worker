@@ -45,6 +45,46 @@ def test_run_period_patch_leaves_only_the_cosim_day():
     assert "Timestep,4;" in out and "Building,x;" in out
 
 
+
+def test_run_period_default_is_one_day_and_run_days_sets_the_end():
+    import re
+
+    import pytest
+    from app.cosim.idf_patch import _patch_run_period
+
+    def end(out):
+        m = re.search(r"(\d+),\s+!- End Month\n\s+(\d+),\s+!- End Day", out)
+        return int(m.group(1)), int(m.group(2))
+
+    assert end(_patch_run_period("", 7, 21)) == (7, 21)
+    assert end(_patch_run_period("", 7, 21, 3)) == (7, 23)
+    assert end(_patch_run_period("", 1, 30, 4)) == (2, 2)
+    with pytest.raises(ValueError):
+        _patch_run_period("", 12, 30, 3)
+    with pytest.raises(ValueError):
+        _patch_run_period("", 7, 21, 0)
+
+
+
+def test_zone_heat_balance_is_analytical_and_replaces_the_source_setting():
+    from app.cosim.idf_patch import _patch_zone_heat_balance
+
+    out = _patch_zone_heat_balance("Building,x;\n\nZoneAirHeatBalanceAlgorithm,\n  ThirdOrderBackwardDifference;\n\nTimestep,60;\n")
+    assert out.count("ZoneAirHeatBalanceAlgorithm,") == 1
+    assert "AnalyticalSolution;" in out and "ThirdOrderBackwardDifference" not in out
+    assert "Building,x;" in out and "Timestep,60;" in out
+    assert _patch_zone_heat_balance("Building,x;\n").count("AnalyticalSolution;") == 1
+
+def test_session_create_run_days_bounds():
+    import pytest
+    from app.cosim.schemas import SessionCreate
+    from pydantic import ValidationError
+
+    assert SessionCreate().run_days == 1
+    assert SessionCreate(run_days=5).run_days == 5
+    with pytest.raises(ValidationError):
+        SessionCreate(run_days=15)
+
 def test_chw_bundle_does_not_advertise_tower_fan_writes():
     from app.cosim.bundle import load_bundle
     from app.cosim.role_map import load_role_map

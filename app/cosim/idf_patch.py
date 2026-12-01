@@ -5,10 +5,14 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+from datetime import date, timedelta
 from pathlib import Path
 
 from app.cosim.idf_version import read_idf_version, transition_idf_to_version
 from app.cosim.schemas import IoPoint
+
+# Longest co-sim run period a session may ask for (run_days); the default is one day.
+MAX_RUN_DAYS = 14
 
 
 def prepare_cosim_idf_from_source(
@@ -21,6 +25,7 @@ def prepare_cosim_idf_from_source(
     eplus_root: Path,
     begin_month: int,
     begin_day: int,
+    run_days: int = 1,
     timesteps_per_hour: int = 60,
     energyplus_version: str = "26.1",
 ) -> tuple[Path, Path]:
@@ -45,7 +50,8 @@ def prepare_cosim_idf_from_source(
             f"log={version_log}"
         )
     text = _patch_timestep(text, timesteps_per_hour)
-    text = _patch_run_period(text, begin_month, begin_day)
+    text = _patch_run_period(text, begin_month, begin_day, run_days)
+    text = _patch_zone_heat_balance(text)
     text = _append_output_requests(text, plant=True)
     text = _wire_plant_cosim_schedules(text, object_map_path)
     final = out_dir / "cosim_patched.idf"
@@ -64,6 +70,7 @@ def prepare_cosim_idf(
     begin_month: int,
     begin_day: int,
     role_map: list[IoPoint],
+    run_days: int = 1,
     timesteps_per_hour: int = 60,
     energyplus_version: str = "26.1",
 ) -> tuple[Path, Path]:
@@ -95,29 +102,21 @@ def prepare_cosim_idf(
             f"log={version_log}"
         )
     text = _patch_timestep(text, timesteps_per_hour)
-    text = _patch_run_period(text, begin_month, begin_day)
+    text = _patch_run_period(text, begin_month, begin_day, run_days)
     text = _append_output_requests(text, plant=False)
     patched = out_dir / "cosim_patched.idf"
     patched.write_text(text, encoding="utf-8")
 
     expand_dir = out_dir / "expand"
-    expand_dir.mkdir(exist_ok=True)
-    subprocess.run(
-        [str(energyplus_exe), "-x", "-w", str(epw), "-d", str(expand_dir), str(patched)],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    expanded = expand_dir / "eplusout.expidf"
-    if not expanded.is_file():
-        raise RuntimeError(f"ExpandObjects failed; see {expand_dir / 'eplusout.err'}")
+    expanded = _expand_objects(energyplus_exe, epw, expand_dir, patched)
     exp_text = expanded.read_text(encoding="utf-8")
     if read_idf_version(expanded) != energyplus_version:
         raise RuntimeError(
             f"Expanded IDF version {read_idf_version(expanded)!r} != bundle {energyplus_version!r} (no relabel)"
         )
     exp_text = _patch_timestep(exp_text, timesteps_per_hour)
-    exp_text = _patch_run_period(exp_text, begin_month, begin_day)
+    exp_text = _patch_run_period(exp_text, begin_month, begin_day, run_days)
+    exp_text = _patch_zone_heat_balance(exp_text)
     exp_text = _wire_vav_min_fraction_schedules(exp_text, role_map)
     ahu_ids = {p.equipment_id for p in role_map if p.equipment_id and p.equipment_id.startswith("rtu")}
     for ahu_id in sorted(ahu_ids):
@@ -125,6 +124,26 @@ def prepare_cosim_idf(
     final = out_dir / "cosim_expanded.idf"
     final.write_text(exp_text, encoding="utf-8")
     return final, epw
+
+
+def _expand_objects(energyplus_exe: Path, epw: Path, expand_dir: Path, patched: Path) -> Path:
+    """Run ExpandObjects (energyplus -x) in the session's own expand directory.
+
+    ExpandObjects works in the current directory (in.idf, expanded.idf); two sessions created at once from the same
+    working directory overwrite each other's files and one EnergyPlus aborts (SIGABRT).
+    """
+    expand_dir.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [str(energyplus_exe), "-x", "-w", str(epw), "-d", str(expand_dir), str(patched)],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=str(expand_dir),
+    )
+    expanded = expand_dir / "eplusout.expidf"
+    if not expanded.is_file():
+        raise RuntimeError(f"ExpandObjects failed; see {expand_dir / 'eplusout.err'}")
+    return expanded
 
 
 def _patch_timestep(text: str, steps_per_hour: int) -> str:
@@ -151,15 +170,40 @@ def _object_spans(text: str, class_name: str) -> list[tuple[int, int]]:
     return spans
 
 
-def _patch_run_period(text: str, begin_month: int, begin_day: int) -> str:
+def _patch_zone_heat_balance(text: str) -> str:
+    """Use the analytical zone air heat balance.
+
+    With one-minute timesteps the default ThirdOrderBackwardDifference algorithm settles into a two-timestep limit
+    cycle (in the office bundle the supply fan air flow alternates by 2 to 3.5 kg/s every minute while occupied);
+    AnalyticalSolution gives the same mean flow without it. Any ZoneAirHeatBalanceAlgorithm in the source is replaced.
+    """
+    block = "ZoneAirHeatBalanceAlgorithm,\n  AnalyticalSolution;                    !- Algorithm\n"
+    spans = _object_spans(text, "ZoneAirHeatBalanceAlgorithm")
+    for start, end in reversed(spans):
+        text = text[:start] + text[end:]
+    return text.rstrip() + "\n\n" + block
+
+
+def _run_period_end(begin_month: int, begin_day: int, run_days: int) -> tuple[int, int]:
+    """End month/day of a ``run_days`` run period (non-leap calendar; the period may not wrap past Dec 31)."""
+    if not 1 <= run_days <= MAX_RUN_DAYS:
+        raise ValueError(f"run_days must be 1..{MAX_RUN_DAYS}, got {run_days}")
+    end = date(2015, begin_month, begin_day) + timedelta(days=run_days - 1)
+    if end.year != 2015:
+        raise ValueError("run period may not wrap past December 31")
+    return end.month, end.day
+
+
+def _patch_run_period(text: str, begin_month: int, begin_day: int, run_days: int = 1) -> str:
+    end_month, end_day = _run_period_end(begin_month, begin_day, run_days)
     block = (
         f"RunPeriod,\n"
         f"  CosimDay,\n"
         f"  {begin_month},                       !- Begin Month\n"
         f"  {begin_day},                         !- Begin Day\n"
         f"  ,                                      !- Begin Year\n"
-        f"  {begin_month},                       !- End Month\n"
-        f"  {begin_day},                         !- End Day\n"
+        f"  {end_month},                       !- End Month\n"
+        f"  {end_day},                         !- End Day\n"
         f"  ,                                      !- End Year\n"
         f"  Tuesday,                              !- Day of Week for Start Day\n"
         f"  Yes,                                   !- Use Weather File Holidays and Special Days\n"
@@ -168,7 +212,7 @@ def _patch_run_period(text: str, begin_month: int, begin_day: int) -> str:
         f"  Yes,                                   !- Use Weather File Rain Indicators\n"
         f"  Yes;                                   !- Use Weather File Snow Indicators\n"
     )
-    # Replace every RunPeriod with the single co-sim day. Example IDFs often carry several run periods; leaving
+    # Replace every RunPeriod with the co-sim period (one day unless run_days says otherwise). Example IDFs often carry several run periods; leaving
     # the others in makes EnergyPlus continue into them after the co-sim day (the clock jumps to another date).
     spans = _object_spans(text, "RunPeriod")
     if not spans:
@@ -184,13 +228,32 @@ def _patch_run_period(text: str, begin_month: int, begin_day: int) -> str:
     return "".join(out)
 
 
+def _ensure_advanced_report_variables(text: str) -> str:
+    """Turn on EnergyPlus advanced report variables (Output:Diagnostics, DisplayAdvancedReportVariables).
+
+    They add the node flow limits (System Node Maximum Limit Mass Flow Rate) the cooling valve position is derived
+    from; reporting only, no effect on the simulation. Output:Diagnostics is a unique object: an existing one gets the
+    key appended.
+    """
+    key = "DisplayAdvancedReportVariables"
+    spans = _object_spans(text, "Output:Diagnostics")
+    if not spans:
+        return text.rstrip() + "\n\nOutput:Diagnostics,\n  " + key + ";                  !- Key 1\n"
+    start, end = spans[0]
+    obj = text[start:end]
+    if key.lower() in obj.lower():
+        return text
+    code, _, comment = obj.partition(";")
+    return text[:start] + code.rstrip() + ",\n  " + key + ";" + comment + text[end:]
+
+
 def _append_output_requests(text: str, *, plant: bool) -> str:
     extras = [
         "Output:Variable,*,Fan Electricity Rate,timestep;",
         "Output:Variable,*,Fan Part Load Ratio,timestep;",
         "Output:Variable,*,Fan Air Mass Flow Rate,timestep;",
         "Output:Variable,*,Air System Outdoor Air Flow Fraction,timestep;",
-        "Output:Variable,*,Air Terminal Damper Position,timestep;",
+        "Output:Variable,*,Zone Air Terminal VAV Damper Position,timestep;",
         "Output:Variable,*,System Node Mass Flow Rate,timestep;",
         "Output:Variable,*,System Node Standard Density Volume Flow Rate,timestep;",
         "Output:Variable,*,System Node Temperature,timestep;",
@@ -207,8 +270,10 @@ def _append_output_requests(text: str, *, plant: bool) -> str:
                 "Output:Variable,*,Cooling Tower Fan Ratio,timestep;",
                 "Output:Variable,*,Pump Part Load Ratio,timestep;",
                 "Output:Variable,*,Site Outdoor Air Wetbulb Temperature,timestep;",
+                "Output:Variable,*,System Node Maximum Limit Mass Flow Rate,timestep;",
             ]
         )
+        text = _ensure_advanced_report_variables(text)
     return text.rstrip() + "\n\n! Co-sim outputs\n" + "\n".join(extras) + "\n"
 
 

@@ -23,6 +23,35 @@ HW_TEMP_PLAUSIBLE_MIN_C = 5.0
 HW_TEMP_PLAUSIBLE_MAX_C = 120.0
 
 
+def _zone_cooling_loop(direct: dict[str, float], equipment_id: str) -> tuple[float | None, ValueQuality, str]:
+    """Zone cooling loop output in %, from the box damper while the zone needs cooling.
+
+    On a VAV reheat box the cooling loop drives the damper between its minimum and full open, so the damper position
+    stands in for the loop: 100 x damper (fraction) while the zone's predicted load to its cooling setpoint is
+    negative (cooling needed), else 0. At low cooling demand it reads the minimum fraction, not 0.
+    """
+    damper = direct.get(f"{equipment_id}.damper_position")
+    load = direct.get(f"{equipment_id}.cooling_load")
+    if damper is None or load is None:
+        return None, ValueQuality.unsupported, "damper position or zone cooling load unavailable"
+    loop = 100.0 * max(0.0, min(1.0, damper)) if load < 0 else 0.0
+    return loop, ValueQuality.valid, "100 x damper position while the zone cooling load is negative, else 0"
+
+
+def _is_fan_speed_from_flow(point: IoPoint) -> bool:
+    """fan_speed bound to the fan air mass flow; the engine divides it by the fan maximum mass flow."""
+    return point.role_id.endswith(".fan_speed") and point.energyplus_variable == "Fan Air Mass Flow Rate"
+
+
+NODE_MAX_LIMIT_FLOW = "System Node Maximum Limit Mass Flow Rate"
+
+
+def _is_valve_from_node_flow(point: IoPoint) -> bool:
+    """cooling_valve bound to the coil water inlet node flow; the engine divides it by that node's maximum limit flow
+    (the coil design water flow) and reports %."""
+    return point.role_id.endswith(".cooling_valve") and point.energyplus_variable == "System Node Mass Flow Rate"
+
+
 def _is_volumetric_airflow_point(point: IoPoint) -> bool:
     if point.unit != "m³/s":
         return False
@@ -75,6 +104,10 @@ class CosimEngine:
     _out_q: queue.Queue[LiveStepPacket | Exception] = field(default_factory=queue.Queue)
     _handles_ready: threading.Event = field(default_factory=threading.Event)
     _var_handles: dict[str, int] = field(default_factory=dict)
+    # fan_speed role -> "Fan Maximum Mass Flow Rate" internal variable (fan speed = air mass flow / maximum).
+    _fan_max_flow_handles: dict[str, int] = field(default_factory=dict)
+    # cooling_valve role -> "System Node Maximum Limit Mass Flow Rate" of the same node (valve = flow / limit).
+    _node_max_flow_handles: dict[str, int] = field(default_factory=dict)
     _actuator_handles: dict[str, int] = field(default_factory=dict)
     _step_index: int = 0
     _stop_requested: bool = False
@@ -157,6 +190,8 @@ class CosimEngine:
                 self._api.exchange.request_variable(
                     self._state, point.energyplus_variable, point.energyplus_key or "*"
                 )
+                if _is_valve_from_node_flow(point):
+                    self._api.exchange.request_variable(self._state, NODE_MAX_LIMIT_FLOW, point.energyplus_key or "*")
         args = ["-w", str(epw), "-d", str(out_dir), str(idf)]
 
         def _run() -> None:
@@ -286,6 +321,20 @@ class CosimEngine:
                 )
                 if handle != -1:
                     self._var_handles[point.role_id] = handle
+                if _is_fan_speed_from_flow(point):
+                    max_handle = api.exchange.get_internal_variable_handle(
+                        state, "Fan Maximum Mass Flow Rate", point.energyplus_key or ""
+                    )
+                    if max_handle != -1:
+                        self._fan_max_flow_handles[point.role_id] = max_handle
+                    else:
+                        log.warning("no Fan Maximum Mass Flow Rate for %s", point.role_id)
+                if _is_valve_from_node_flow(point):
+                    max_handle = api.exchange.get_variable_handle(state, NODE_MAX_LIMIT_FLOW, point.energyplus_key or "*")
+                    if max_handle != -1:
+                        self._node_max_flow_handles[point.role_id] = max_handle
+                    else:
+                        log.warning("no %s for %s (advanced report variables off?)", NODE_MAX_LIMIT_FLOW, point.role_id)
             if point.writable and point.binding_kind == "actuator":
                 if not point.actuator_component or not point.actuator_control or not point.actuator_key:
                     continue
@@ -357,6 +406,7 @@ class CosimEngine:
         values: list[PointValue] = []
         derived_power: dict[str, float] = {}
         derived_plr: dict[str, float] = {}
+        direct: dict[str, float] = {}
         # Synthetic points are derived from the direct ones (plant.total_kw sums the chiller, pump and tower powers),
         # so read every direct point first; the result keeps the catalog order.
         ordered = sorted(self.catalog, key=lambda p: p.binding_kind == "synthetic")
@@ -394,6 +444,36 @@ class CosimEngine:
                             == "System Node Standard Density Volume Flow Rate"
                         ):
                             transform_note = "standard_density_volume_flow_rate_m3_s"
+                        if val is not None and _is_fan_speed_from_flow(point):
+                            max_handle = self._fan_max_flow_handles.get(point.role_id)
+                            max_flow = (
+                                float(api.exchange.get_internal_variable_value(state, max_handle))
+                                if max_handle is not None
+                                else 0.0
+                            )
+                            if max_flow > 0:
+                                val = max(0.0, min(1.0, val / max_flow))
+                                transform_note = "fan air mass flow / fan maximum mass flow"
+                            else:
+                                val = None
+                                quality = ValueQuality.unsupported
+                                prov = ValueProvenance.missing
+                                transform_note = "fan maximum mass flow unavailable"
+                        if val is not None and _is_valve_from_node_flow(point):
+                            limit_handle = self._node_max_flow_handles.get(point.role_id)
+                            limit = (
+                                float(api.exchange.get_variable_value(state, limit_handle))
+                                if limit_handle is not None
+                                else 0.0
+                            )
+                            if limit > 0:
+                                val = 100.0 * max(0.0, min(1.0, val / limit))
+                                transform_note = "100 x coil water flow / coil water inlet node maximum limit flow"
+                            else:
+                                val = None
+                                quality = ValueQuality.unsupported
+                                prov = ValueProvenance.missing
+                                transform_note = "coil water inlet node maximum limit flow unavailable"
                         if point.role_id.endswith(".fan_power") and val is not None:
                             derived_power[point.equipment_id or ""] = val
                         if point.role_id.endswith(".fan_speed") and val is not None:
@@ -404,6 +484,8 @@ class CosimEngine:
                             derived_plr[point.role_id] = val
                         if point.role_id.endswith(".fan_power") and val is not None:
                             derived_power[point.role_id] = val
+                        if val is not None:
+                            direct[point.role_id] = val
                     except Exception:  # noqa: BLE001
                         val = None
                         quality = ValueQuality.invalid
@@ -442,6 +524,9 @@ class CosimEngine:
                     val = None
                     prov = ValueProvenance.synthetic
                     quality = ValueQuality.unsupported
+                elif point.role_id.endswith(".cooling_loop"):
+                    val, quality, transform_note = _zone_cooling_loop(direct, point.equipment_id or "")
+                    prov = ValueProvenance.synthetic
                 elif point.role_id == "plant.total_kw":
                     kw = sum(v for k, v in derived_power.items() if k.endswith((".electric_power", ".fan_power"))) / 1000.0
                     val = kw if kw > 0 else None

@@ -53,6 +53,12 @@ class SessionCreate(BaseModel):
     )
     begin_month: int | None = None
     begin_day: int | None = None
+    run_days: int = Field(
+        default=1,
+        ge=1,
+        le=14,
+        description="Days in the co-sim run period, from begin_month/begin_day (default one day).",
+    )
     timestep_minutes: int | None = Field(
         default=None,
         description="Requested client timestep (informational; must match bundle for live runs).",
