@@ -108,16 +108,7 @@ def prepare_cosim_idf(
     patched.write_text(text, encoding="utf-8")
 
     expand_dir = out_dir / "expand"
-    expand_dir.mkdir(exist_ok=True)
-    subprocess.run(
-        [str(energyplus_exe), "-x", "-w", str(epw), "-d", str(expand_dir), str(patched)],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    expanded = expand_dir / "eplusout.expidf"
-    if not expanded.is_file():
-        raise RuntimeError(f"ExpandObjects failed; see {expand_dir / 'eplusout.err'}")
+    expanded = _expand_objects(energyplus_exe, epw, expand_dir, patched)
     exp_text = expanded.read_text(encoding="utf-8")
     if read_idf_version(expanded) != energyplus_version:
         raise RuntimeError(
@@ -133,6 +124,26 @@ def prepare_cosim_idf(
     final = out_dir / "cosim_expanded.idf"
     final.write_text(exp_text, encoding="utf-8")
     return final, epw
+
+
+def _expand_objects(energyplus_exe: Path, epw: Path, expand_dir: Path, patched: Path) -> Path:
+    """Run ExpandObjects (energyplus -x) in the session's own expand directory.
+
+    ExpandObjects works in the current directory (in.idf, expanded.idf); two sessions created at once from the same
+    working directory overwrite each other's files and one EnergyPlus aborts (SIGABRT).
+    """
+    expand_dir.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [str(energyplus_exe), "-x", "-w", str(epw), "-d", str(expand_dir), str(patched)],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=str(expand_dir),
+    )
+    expanded = expand_dir / "eplusout.expidf"
+    if not expanded.is_file():
+        raise RuntimeError(f"ExpandObjects failed; see {expand_dir / 'eplusout.err'}")
+    return expanded
 
 
 def _patch_timestep(text: str, steps_per_hour: int) -> str:
