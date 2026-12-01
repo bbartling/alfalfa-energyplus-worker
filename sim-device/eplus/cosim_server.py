@@ -7,6 +7,7 @@ from pathlib import Path
 
 from app.cosim.actuator_validate import validate_actuator_writes
 from app.cosim.bundle import list_bundle_ids, load_bundle
+from app.cosim.engine import EngineEnded
 from app.cosim.eplus_exec import resolve_energyplus_executable
 from app.cosim.model_artifacts import (
     describe_bundle,
@@ -291,7 +292,7 @@ def create_session(body: SessionCreate) -> SessionInfo:
 @app.get("/v1/sessions/{session_id}", response_model=SessionInfo)
 def get_session(session_id: str) -> SessionInfo:
     try:
-        return manager.get(session_id).info
+        return manager.get(session_id).refresh_status()
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="session not found") from exc
 
@@ -379,6 +380,12 @@ def step_session(session_id: str, body: StepRequest | ActuatorWrite | None = Non
             request_command_id = body.request_command_id
     try:
         return session.step(values, request_command_id=request_command_id)
+    except EngineEnded as exc:
+        # The run is over for good: 409 with the reason, so a client starts a new session instead of retrying.
+        raise HTTPException(
+            status_code=409,
+            detail={"message": "EnergyPlus run ended", "reason": str(exc), "status": session.info.status},
+        ) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
