@@ -162,7 +162,7 @@ def _chiller_points(ch: dict, eid: str) -> list[IoPoint]:
             role_id=f"{eid}.electric_power",
             equipment_id=eid,
             unit="W",
-            energyplus_variable="Chiller Electric Power",
+            energyplus_variable="Chiller Electricity Rate",
             energyplus_key=idf_name,
         ),
         IoPoint(
@@ -255,7 +255,7 @@ def _tower_points(tw: dict) -> list[IoPoint]:
             role_id=f"{eid}.fan_power",
             equipment_id=eid,
             unit="W",
-            energyplus_variable="Cooling Tower Fan Electric Power",
+            energyplus_variable="Cooling Tower Fan Electricity Rate",
             energyplus_key=name,
         ),
         IoPoint(
@@ -299,7 +299,7 @@ def _pump_points(pu: dict) -> list[IoPoint]:
             role_id=f"{eid}.electric_power",
             equipment_id=eid,
             unit="W",
-            energyplus_variable="Pump Electric Power",
+            energyplus_variable="Pump Electricity Rate",
             energyplus_key=name,
         ),
         IoPoint(
@@ -413,17 +413,34 @@ def _air_loop_points(ahu: dict) -> list[IoPoint]:
                     role_id=f"{eid}.fan_speed",
                     equipment_id=eid,
                     unit="fraction",
-                    energyplus_variable="Fan Part Load Ratio",
+                    energyplus_variable="Fan Air Mass Flow Rate",
                     energyplus_key=fan_key,
+                    notes="Fan Air Mass Flow Rate / Fan Maximum Mass Flow Rate (EnergyPlus reports no part load ratio for Fan:VariableVolume).",
                 ),
                 IoPoint(
                     role_id=f"{eid}.fan_power",
                     equipment_id=eid,
                     unit="W",
-                    energyplus_variable="Fan Electric Power",
+                    energyplus_variable="Fan Electricity Rate",
                     energyplus_key=fan_key,
                 ),
             ]
+        )
+    valve_node = ahu.get("cooling_coil_water_inlet_node")
+    if valve_node:
+        pts.append(
+            IoPoint(
+                role_id=f"{eid}.cooling_valve",
+                openfdd_role="cooling_valve_position",
+                equipment_id=eid,
+                unit="%",
+                energyplus_variable="System Node Mass Flow Rate",
+                energyplus_key=valve_node,
+                notes=(
+                    "100 x chilled water coil flow / the coil water inlet node maximum limit flow (coil design flow); "
+                    "the Controller:WaterCoil actuated node. Needs Output:Diagnostics DisplayAdvancedReportVariables."
+                ),
+            )
         )
     return pts
 
@@ -460,7 +477,7 @@ def _vav_points(vav: dict, object_map: dict) -> list[IoPoint]:
             role_id=f"{eid}.damper_position",
             equipment_id=eid,
             unit="fraction",
-            energyplus_variable="Air Terminal Damper Position",
+            energyplus_variable="Zone Air Terminal VAV Damper Position",
             energyplus_key=vav["idf_name"],
             notes="May be missing until expanded/sized IDF; quality=missing when absent.",
         ),

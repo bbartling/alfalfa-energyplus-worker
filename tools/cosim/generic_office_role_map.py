@@ -159,12 +159,53 @@ def build_role_map_points(layout: dict, object_map: dict) -> list[IoPoint]:
                     notes="0 disables fuel heating while supply fan may remain available.",
                 ),
                 IoPoint(
+                    role_id=f"{ahu_id}.fan_availability_command",
+                    openfdd_role="operating_mode_command",
+                    equipment_id=ahu_id,
+                    writable=True,
+                    unit="fraction",
+                    binding_kind="actuator",
+                    actuator_component="Schedule:Constant",
+                    actuator_control="Schedule Value",
+                    actuator_key=object_map.get("ahu", {}).get("fan_availability_schedule", "FanAvailSched"),
+                    notes=(
+                        "System availability (1 on, 0 off; the night cycle manager can still cycle the system on "
+                        "when a zone leaves its thermostat band). The model is available all the time by default; "
+                        "a client that plays the building schedule writes 0 when unoccupied. Null releases it."
+                    ),
+                ),
+                IoPoint(
+                    role_id=f"{ahu_id}.heating_setpoint_command",
+                    openfdd_role="zone_heating_air_temperature_setpoint",
+                    equipment_id=ahu_id,
+                    writable=True,
+                    unit="°C",
+                    binding_kind="actuator",
+                    actuator_component="Schedule:Compact",
+                    actuator_control="Schedule Value",
+                    actuator_key=object_map.get("ahu", {}).get("heating_setpoint_schedule", "Thermostat Heating Setpoint"),
+                    notes="Heating setpoint schedule shared by every zone thermostat this model has (setback when unoccupied). Null releases it.",
+                ),
+                IoPoint(
+                    role_id=f"{ahu_id}.cooling_setpoint_command",
+                    openfdd_role="zone_cooling_air_temperature_setpoint",
+                    equipment_id=ahu_id,
+                    writable=True,
+                    unit="°C",
+                    binding_kind="actuator",
+                    actuator_component="Schedule:Compact",
+                    actuator_control="Schedule Value",
+                    actuator_key=object_map.get("ahu", {}).get("cooling_setpoint_schedule", "Thermostat Cooling Setpoint"),
+                    notes="Cooling setpoint schedule shared by every zone thermostat this model has (setup when unoccupied). Null releases it.",
+                ),
+                IoPoint(
                     role_id=f"{ahu_id}.fan_speed",
                     openfdd_role=OFDD["supply_fan_speed_command"],
                     equipment_id=ahu_id,
                     unit="fraction",
-                    energyplus_variable="Fan Part Load Ratio",
+                    energyplus_variable="Fan Air Mass Flow Rate",
                     energyplus_key=f"{sys}{fan_suffix}",
+                    notes="Fan Air Mass Flow Rate / Fan Maximum Mass Flow Rate (EnergyPlus reports no part load ratio for Fan:VariableVolume).",
                 ),
                 IoPoint(
                     role_id=f"{ahu_id}.fan_power",
@@ -227,7 +268,7 @@ def build_role_map_points(layout: dict, object_map: dict) -> list[IoPoint]:
                         openfdd_role=OFDD["pump_power"],
                         equipment_id=plant.get("hw_loop_equipment_id", "HW Loop"),
                         unit="W",
-                        energyplus_variable="Pump Electric Power",
+                        energyplus_variable="Pump Electricity Rate",
                         energyplus_key=plant["hw_pump_key"],
                     ),
                     IoPoint(
@@ -282,9 +323,39 @@ def build_role_map_points(layout: dict, object_map: dict) -> list[IoPoint]:
                         openfdd_role=OFDD["damper_position"],
                         equipment_id=vav["id"],
                         unit="fraction",
-                        energyplus_variable="Air Terminal Damper Position",
+                        energyplus_variable="Zone Air Terminal VAV Damper Position",
                         energyplus_key=term,
-                        notes="May be missing at runtime for VAV:Reheat; quality=missing when not generated.",
+                        notes="Zone Air Terminal VAV Damper Position (EnergyPlus 26 name; the old Air Terminal Damper Position is not reported).",
+                    ),
+                    IoPoint(
+                        role_id=f"{vav['id']}.cooling_setpoint",
+                        openfdd_role="zone_air_temperature_setpoint",
+                        equipment_id=vav["id"],
+                        unit="°C",
+                        energyplus_variable="Zone Thermostat Cooling Setpoint Temperature",
+                        energyplus_key=zone,
+                        notes="The zone thermostat's cooling setpoint (the setpoint Guideline 36 zone cooling requests compare against).",
+                    ),
+                    IoPoint(
+                        role_id=f"{vav['id']}.cooling_load",
+                        equipment_id=vav["id"],
+                        unit="W",
+                        energyplus_variable="Zone Predicted Sensible Load to Cooling Setpoint Heat Transfer Rate",
+                        energyplus_key=zone,
+                        notes="Negative when the zone needs cooling to reach its cooling setpoint. Input to cooling_loop.",
+                    ),
+                    IoPoint(
+                        role_id=f"{vav['id']}.cooling_loop",
+                        openfdd_role="zone_cooling_loop_output",
+                        equipment_id=vav["id"],
+                        unit="%",
+                        binding_kind="synthetic",
+                        default_provenance=ValueProvenance.synthetic,
+                        notes=(
+                            "Derived: 100 x Zone Air Terminal VAV Damper Position while the zone needs cooling "
+                            "(cooling_load < 0), else 0. The box damper is what the cooling loop drives on a VAV "
+                            "reheat box; it reads the minimum fraction, not 0, at low cooling demand."
+                        ),
                     ),
                 ]
             )

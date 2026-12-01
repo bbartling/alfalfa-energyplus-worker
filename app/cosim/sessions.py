@@ -75,6 +75,7 @@ class SessionManager:
         model_id: str,
         begin_month: int | None = None,
         begin_day: int | None = None,
+        run_days: int = 1,
     ) -> CosimSession:
         bundle = load_bundle(model_id)
         if begin_month is None:
@@ -102,6 +103,7 @@ class SessionManager:
                 eplus_root=self.eplus_root,
                 begin_month=begin_month,
                 begin_day=begin_day,
+                run_days=run_days,
                 timesteps_per_hour=bundle.timesteps_per_hour,
                 energyplus_version=bundle.energyplus_version,
             )
@@ -119,6 +121,7 @@ class SessionManager:
                 eplus_root=self.eplus_root,
                 begin_month=begin_month,
                 begin_day=begin_day,
+                run_days=run_days,
                 role_map=catalog,
                 timesteps_per_hour=bundle.timesteps_per_hour,
                 energyplus_version=bundle.energyplus_version,
@@ -130,9 +133,10 @@ class SessionManager:
         op_hour = bundle.operational_start_hour
         op_min = bundle.operational_start_minute
         operational_start = (
-            f"{bundle.begin_month:02d}-{bundle.begin_day:02d}T{op_hour:02d}:{op_min:02d}"
+            f"{begin_month:02d}-{begin_day:02d}T{op_hour:02d}:{op_min:02d}"
         )
-        run_period_calendar_start = f"{bundle.begin_month:02d}-{bundle.begin_day:02d}T00:00"
+        # The session's own run period (a begin_month/begin_day override moves it), not the bundle default.
+        run_period_calendar_start = f"{begin_month:02d}-{begin_day:02d}T00:00"
         writable_roles = sorted(p.role_id for p in catalog if p.writable)
         capabilities = dict(DEFAULT_CAPABILITIES)
         capabilities.update(bundle.capabilities_overlay)
@@ -145,6 +149,7 @@ class SessionManager:
                 "session_create_may_exceed_seconds": 120,
                 "bundle_kind": bundle.bundle_kind,
                 "run_period_calendar_start": run_period_calendar_start,
+                "run_days": run_days,
                 "operational_start_simulation_time": operational_start,
                 "writable_roles": writable_roles,
                 "vav_airflow_output_unit": "m³/s",

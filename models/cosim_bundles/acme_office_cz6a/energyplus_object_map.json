@@ -5,7 +5,10 @@
     "supply_fan_suffix": " Supply Fan",
     "oa_controller_suffix": " OA Controller",
     "cooling_availability_schedule": "cosim_dx_cooling_avail",
-    "heating_availability_schedule": "cosim_fuel_heating_avail"
+    "heating_availability_schedule": "cosim_fuel_heating_avail",
+    "fan_availability_schedule": "FanAvailSched",
+    "heating_setpoint_schedule": "Thermostat Heating Setpoint",
+    "cooling_setpoint_schedule": "Thermostat Cooling Setpoint"
   },
   "vav": {
     "terminal_name_suffix": " VAV Reheat",
